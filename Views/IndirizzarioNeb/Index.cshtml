@@ -1,0 +1,492 @@
+@model IndirizzarioNebListViewModel
+
+<div class="row align-items-center mb-4">
+    <div class="col-lg-8">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2 class="mb-0 text-primary">@ViewData["Title"]</h2>
+
+            <button id="btnExport" class="btn btn-success" type="button">
+                <i class="fa-solid fa-file-excel me-2"></i>Esporta Excel
+            </button>
+
+            <span id="exportLoading" class="d-none">
+                <span class="spinner-border spinner-border-sm me-2"></span>Elaborazione...
+            </span>
+
+            <form method="get" class="ms-3" style="width:300px;">
+                <div class="input-group">
+                    <input type="search" name="search" value="@Context.Request.Query["search"]" class="form-control" placeholder="Intestazione o NAG" />
+
+                    <button type="submit" class="btn btn-outline-primary">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="row">
+            @foreach (SocioSpedizioneViewModel item in Model.SocioSpedizione.Results)
+            {
+                <div class="col-lg-6 mb-3">
+                    <div class="card h-100 border-primary">
+                        <div class="card-header bg-primary-subtle p-2">
+                            <div class="drop-zone d-flex flex-column gap-2" data-id-spedizione="@item.IdSpedizione">
+                                @foreach (var socio in item.Destinatari)
+                                {
+                                    socio.MostraPrincipale = true;
+
+                                    <partial name="_SocioCard" model="socio" />
+                                }
+                            </div>
+                        </div>
+
+                        <div class="card-body" title="Spedizione: @item.IdSpedizione">
+                            <div class="mb-1">
+                                <span class="badge border text-dark me-1">Comune</span>
+                                @item.ComuneEffettivo
+                            </div>
+
+                            <div class="mb-1">
+                                <span class="badge border text-dark me-1">Provincia</span>
+                                @item.ProvEffettiva
+                            </div>
+
+                            <div class="mb-1">
+                                <span class="badge border text-dark me-1">CAP</span>
+                                @item.CapEffettivo
+                            </div>
+
+                            <p class="mb-0">
+                                <span class="badge border text-dark me-1">Indirizzo</span>
+                                @item.IndirizzoEffettivo
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <div class="col-lg-6 mb-3">
+                <div class="card h-100 border-2 border-primary" style="border-style: dashed !important;">
+                    <div class="card-header bg-primary-subtle p-2">
+                        <div class="drop-zone-new d-flex flex-column align-items-center py-1 text-center" data-id-spedizione="0">
+                            <div class="placeholder-nuova-spedizione d-flex flex-column align-items-center">
+                                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center mb-1" style="width: 32px; height: 32px;">
+                                    <i class="fa-solid fa-plus fs-6"></i>
+                                </div>
+                                <small class="text-muted">Trascina qui un socio</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card-body text-muted small text-center py-3">
+                        Verrà creata una nuova spedizione
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @{
+            int totalPages = (int)Math.Ceiling(Model.SocioSpedizione.TotalCount / (decimal)Model.Input.Limit);
+            int currentPage = Model.Input.Page;
+
+            int fromRecord = ((currentPage - 1) * Model.Input.Limit) + 1;
+            int toRecord = Math.Min(currentPage * Model.Input.Limit, Model.SocioSpedizione.TotalCount);
+        }
+
+        <div class="d-flex justify-content-center align-items-center gap-2 mt-3">
+            <span class="small">
+                @fromRecord - @toRecord di
+                @Model.SocioSpedizione.TotalCount
+            </span>
+
+            <a class="btn btn-light btn-sm border @(currentPage == 1 ? "disabled" : "")" asp-route-page="@(currentPage - 1)" asp-route-limit="@Model.Input.Limit" asp-route-search="@Model.Input.Search">
+                <i class="fas fa-chevron-left"></i>
+            </a>
+
+            <form method="get" class="m-0">
+                <input type="hidden" name="search" value="@Model.Input.Search" />
+                <input type="hidden" name="page" value="1" />
+
+                <select name="limit" class="form-select form-select-sm" style="width:70px" onchange="this.form.submit()">
+                    @for (int i = 1; i <= 5; i++)
+                    {
+                        var value = Model.Input.LimitStep * i;
+
+                        <option value="@value"
+                                selected="@(Model.Input.Limit == value)">
+                            @value
+                        </option>
+                    }
+                </select>
+            </form>
+
+            <a class="btn btn-light btn-sm border @(currentPage == totalPages ? "disabled" : "")" asp-route-page="@(currentPage + 1)" asp-route-limit="@Model.Input.Limit" asp-route-search="@Model.Input.Search">
+                <i class="fas fa-chevron-right"></i>
+            </a>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border shadow-sm sticky-top bg-light" style="top:20px;">
+            <div class="card-body p-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-bold text-secondary small">
+                        <i class="fa-solid fa-users me-1"></i>
+                        Ricerca soci
+                    </span>
+
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               id="includeFuoriPiazza">
+
+                        <label class="form-check-label small"
+                               for="includeFuoriPiazza">
+                            Fuori piazza
+                        </label>
+                    </div>
+                </div>
+
+                <div class="input-group mb-3">
+                    <span class="input-group-text bg-white text-muted">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </span>
+
+                    <input type="search"
+                           id="searchSocio"
+                           class="form-control"
+                           placeholder="Intestazione o NAG"
+                           autocomplete="off">
+                </div>
+
+                <div id="sociResultList"
+                     class="d-flex flex-column gap-2"
+                     style="max-height:600px; overflow-y:auto;">
+
+                    <div class="text-muted small text-center py-3">
+                        Digita almeno 3 caratteri per cercare
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="forzatureModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2" style="min-width: 120px;">
+                    <span class="text-secondary small fw-semibold">NAG</span>
+                    <span class="badge bg-info text-dark fw-bold" id="modalForzatureNag"></span>
+                </div>
+
+                <h5 class="modal-title fw-bold mb-0 text-center flex-grow-1">Forzature</h5>
+
+                <div class="d-flex justify-content-end" style="min-width: 120px;">
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+                </div>
+            </div>
+
+            <div class="modal-body" id="forzatureModalBody">
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Chiudi</button>
+                <button type="button" class="btn btn-primary" id="btnSalvaForzature">Salva</button>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+            [...tooltipTriggerList].forEach(el => {
+                new bootstrap.Tooltip(el);
+            });
+
+        $(function () {
+            let searchTimer;
+
+            $("#searchSocio").on("keyup", function () {
+                clearTimeout(searchTimer);
+
+               const term = $(this).val().trim();
+
+                if (term.length < 3) {
+                    $("#sociResultList").html(`
+                        <div class="text-muted small text-center py-3">
+                            Digita almeno 3 caratteri per cercare
+                        </div>
+                    `);
+
+                    return;
+                }
+
+                searchTimer = setTimeout(function () {
+                    $.ajax({
+                        url: '@Url.Action("Search", "IndirizzarioNeb")',
+                        type: 'GET',
+                        data: {
+                            term: term,
+                            includeFuoriPiazza: $("#includeFuoriPiazza").is(":checked")
+                        },
+                        beforeSend: function() {
+                            $("#sociResultList").html(`
+                                <div class="text-center py-3">
+                                    <div class="spinner-border spinner-border-sm"></div>
+                                </div>
+                            `);
+                        },
+                        success: function(html) {
+                            $("#sociResultList").html(html);
+                        },
+                        error: function() {
+                            $("#sociResultList").html(`
+                                <div class="text-danger text-center py-3">
+                                    Errore durante la ricerca
+                                </div>
+                            `);
+                            }
+                    });
+                }, 400);
+            });
+
+            $("#includeFuoriPiazza").on("change", function() {
+                const term = $("#searchSocio").val().trim();
+
+                if (term.length >= 3) {
+                    $("#searchSocio").trigger("keyup");
+                }
+            });
+        });
+
+        const getForzatureUrl = '@Url.Action("GetForzature", "IndirizzarioNeb")';
+
+        document.getElementById('forzatureModal').addEventListener('show.bs.modal', async function (event) {
+            const nag = event.relatedTarget.dataset.nag;
+            document.getElementById('modalForzatureNag').textContent = nag;
+
+            const response = await fetch(`${getForzatureUrl}?nag=${nag}`);
+            document.getElementById('forzatureModalBody').innerHTML = await response.text();
+
+            document.querySelectorAll('.chk-forzatura').forEach(cb => {
+                cb.addEventListener('change', function () {
+                    const id = parseInt(this.dataset.id);
+                    if (this.checked) {
+                        document.querySelectorAll('.chk-forzatura').forEach(other => {
+                            const otherId = parseInt(other.dataset.id);
+                            if (otherId !== id && (id === 2 || id === 3 || otherId === 2 || otherId === 3)) {
+                                other.checked = false;
+                                document.getElementById(`details_${otherId}`)?.classList.add('d-none');
+                            }
+                        });
+                    }
+                    document.getElementById(`details_${id}`)?.classList.toggle('d-none', !this.checked);
+                });
+            });
+        });
+
+        async function saveDestinatario(nag, idSpedizione, evt) {
+            try {
+                let result = await $.post('@Url.Action("SaveDestinatario", "IndirizzarioNeb")',
+                {
+                    nag: nag,
+                    idSpedizione: idSpedizione,
+                    force: false
+                });
+
+                if (result.requireConfirmation) {
+                    const conferma = confirm(result.message);
+
+                    if (!conferma) {
+                        evt.from.appendChild(evt.item);
+
+                        return;
+                    }
+
+                    result = await $.post('@Url.Action("SaveDestinatario", "IndirizzarioNeb")',
+                    {
+                        nag: nag,
+                        idSpedizione: idSpedizione,
+                        force: true
+                    });
+                }
+
+                if (!result.success) {
+                    alert(result.message);
+
+                    evt.from.appendChild(evt.item);
+
+                    return;
+                }
+
+                if (idSpedizione == null) {
+                    window.location.href =
+                        '@Url.Action("Index", "IndirizzarioNeb")?search=' + encodeURIComponent(nag);
+                }
+            }
+            catch (e) {
+                console.error(e);
+
+                evt.from.appendChild(evt.item);
+
+                alert("Errore durante l'operazione.");
+            }
+        }
+
+        new Sortable(document.getElementById('sociResultList'), {
+            group: {
+                name: 'soci-disponibili',
+                pull: true,
+                put: ['spedizione']
+            },
+
+            sort: false,
+            handle: '.drag-handle'
+        });
+
+        new Sortable(document.querySelector('.drop-zone-new'), {
+            group: {
+                name: 'spedizione',
+                put: ['soci-disponibili'],
+                pull: true
+            },
+            animation: 150,
+            handle: '.drag-handle',
+
+            onAdd: async function (evt) {
+                try {
+                    const nag = evt.item.dataset.nag;
+                    await saveDestinatario(nag, null, evt);
+                }
+                catch (e) {
+                    console.error(e);
+                    evt.from.appendChild(evt.item);
+                    alert('Errore durante la creazione della spedizione.');
+                }
+            }
+        });
+
+        document.querySelectorAll('.drop-zone')
+            .forEach(zone => {
+                new Sortable(zone, {
+                    group: {
+                        name: 'spedizione',
+                        put: ['soci-disponibili'],
+                        pull: true
+                    },
+                    animation: 150,
+                    handle: '.drag-handle',
+
+                    onAdd: async function (evt) {
+                        const nag = evt.item.dataset.nag;
+                        const idSpedizione = evt.to.dataset.idSpedizione || null;
+
+                        await saveDestinatario(
+                            nag,
+                            idSpedizione,
+                            evt);
+                    },
+
+                    onRemove: async function (evt) {
+                        if (evt.to.id !== 'sociResultList')
+                            return;
+
+                        try {
+                            await $.post(
+                                '@Url.Action("RemoveDestinatario", "IndirizzarioNeb")',
+                                {
+                                    idDestinatario: evt.item.dataset.idDestinatario
+                                });
+
+                            location.reload();
+                        }
+                        catch (e) {
+                            console.error(e);
+
+                            alert('Errore durante la rimozione.');
+
+                            evt.from.appendChild(evt.item);
+                        }
+                    }
+                });
+            });
+
+        $('#forzatureModal .btn-primary').on('click', async function() {
+            const form = $('#formForzature');
+            const formData = form.serialize();
+
+            try {
+                const result = await $.post('@Url.Action("SaveForzature", "IndirizzarioNeb")', formData);
+
+                if (result.success) {
+                    const modalEl = document.getElementById('forzatureModal');
+                    bootstrap.Modal.getInstance(modalEl).hide();
+
+                    const socioCard = $(`.draggable-item[data-nag="${result.nag}"]`);
+
+                    form.find('.chk-forzatura').each(function() {
+                        const idTipo = $(this).data('id');      // Es. 1, 2, ecc.
+                        const isAttiva = $(this).is(':checked');  // true o false
+
+                        const iconElement = socioCard.find(`i[data-id="${idTipo}"]`);
+
+                        if (isAttiva) {
+                            iconElement.removeClass('text-secondary opacity-50').addClass('text-dark');
+                        } else {
+                            iconElement.removeClass('text-dark').addClass('text-secondary opacity-50');
+                        }
+                    });
+
+                } else {
+                    alert(result.message || "Errore durante il salvataggio.");
+                }
+            } catch (e) {
+                console.error(e);
+                alert("Errore di connessione durante il salvataggio.");
+            }
+        });
+
+        $('#btnExport').on('click', async function() {
+
+            const btn = $(this);
+
+            btn.prop('disabled', true)
+                .html('<span class="spinner-border spinner-border-sm me-2"></span>Elaborazione...');
+
+            try {
+
+                const response = await fetch('@Url.Action("ExportExcel", "IndirizzarioNeb")');
+
+                if (!response.ok)
+                    throw new Error();
+
+                const blob = await response.blob();
+
+                const url = URL.createObjectURL(blob);
+
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Indirizzario NEB.xlsx';
+                a.click();
+
+                URL.revokeObjectURL(url);
+            }
+            finally {
+
+                btn.prop('disabled', false)
+                    .html('<i class="fa-solid fa-file-excel me-2"></i>Esporta Excel');
+            }
+        });
+    </script>
+}

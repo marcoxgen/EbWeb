@@ -16,14 +16,12 @@ public class UserService : IUserService
 
     public string GetUserName()
     {
-        var nome = _httpContextAccessor.HttpContext?.User?.Identity?.Name;
+        var nome = _httpContextAccessor.HttpContext?.User?.Identity?.Name ?? WindowsIdentity.GetCurrent().Name;
 
         if (string.IsNullOrEmpty(nome))
         {
-            nome = WindowsIdentity.GetCurrent().Name;
+            return "Anonimo";
         }
-
-        if (string.IsNullOrEmpty(nome)) return "Anonimo";
 
         return Path.GetFileName(nome) ?? nome;
     }
@@ -31,8 +29,11 @@ public class UserService : IUserService
     public string GetDisplayName()
     {
         var accountName = _httpContextAccessor.HttpContext?.User?.Identity?.Name;
-        
-        if (string.IsNullOrEmpty(accountName)) return "Anonimo";
+
+        if (string.IsNullOrEmpty(accountName))
+        {
+            return "Anonimo";
+        }
 
         try
         {
@@ -41,8 +42,11 @@ public class UserService : IUserService
 
             if (user != null)
             {
-                string displayName = $"{user.Surname ?? ""} {user.GivenName ?? ""}".Trim();
-                return string.IsNullOrEmpty(displayName) ? GetUserName() : displayName;
+                var displayName = $"{user.Surname ?? string.Empty} {user.GivenName ?? string.Empty}".Trim();
+                if (!string.IsNullOrEmpty(displayName))
+                {
+                    return displayName;
+                }
             }
         }
         catch

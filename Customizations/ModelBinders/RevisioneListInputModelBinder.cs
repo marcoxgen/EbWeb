@@ -1,5 +1,5 @@
-using EbWeb.Models.InputModels;
-using EbWeb.Models.Options;
+using EbWeb.Models.Revisioni.InputModels;
+using EbWeb.Models.Revisioni.Options;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Extensions.Options;
 

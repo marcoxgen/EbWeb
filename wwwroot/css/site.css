@@ -14,8 +14,6 @@ body {
     margin-bottom: 60px;
 }
 
-/* Bootstrap focus */
-
 .btn:focus,
 .btn:active:focus,
 .btn-link.nav-link:focus,
@@ -23,8 +21,6 @@ body {
 .form-check-input:focus {
     box-shadow: 0 0 0 .1rem #fff, 0 0 0 .25rem #258cfb;
 }
-
-/* Tabelle */
 
 .table-small-text th,
 .table-small-text td {
@@ -34,8 +30,6 @@ body {
 .table thead th {
     vertical-align: top !important;
 }
-
-/* Tom Select */
 
 .ts-control {
     position: relative !important;
@@ -64,8 +58,6 @@ body {
     border-bottom: 5px solid #666;
 }
 
-/* Pulsante ricerca */
-
 .btn-search-toggle .icon-close {
     display: none !important;
 }
@@ -78,15 +70,11 @@ body {
     display: inline-block !important;
 }
 
-/* Riga selezionata */
-
 .riga-selezionata {
     background-color: #fff3cd !important;
     border-left: 4px solid #ffc107 !important;
     transition: background-color .3s ease;
 }
-
-/* Note */
 
 .note-inline-container {
     position: relative;
@@ -127,8 +115,6 @@ body {
     width: 100%;
 }
 
-/* Colori */
-
 .bg-orange {
     background-color: #ff8c00 !important;
 }
@@ -141,8 +127,6 @@ body {
     background-color: #ffff99 !important;
 }
 
-/* Font Orbitron */
-
 @font-face {
     font-family: 'Orbitron';
     src: url('/fonts/Orbitron-VariableFont_wght.ttf') format('truetype');
@@ -152,4 +136,21 @@ body {
 
 .orbitron {
     font-family: 'Orbitron', sans-serif;
+}
+
+.ts-wrapper.form-control,
+.ts-wrapper.form-select,
+.ts-control {
+    background-image: none !important;
+}
+
+#btnSearch:focus,
+#btnSearch:active,
+#btnSearch:focus-visible {
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+.word-break-anywhere {
+    overflow-wrap: anywhere;
 }

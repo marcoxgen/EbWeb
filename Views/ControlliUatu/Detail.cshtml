@@ -47,32 +47,42 @@
                     </div>
 
                     <div class="col-lg-1 text-center">
-                        <small class="text-muted js-data-modifica">@item.UltimaModifica?.ToString("dd/MM/yyyy")</small>
+                        <small class="text-muted js-data-modifica">
+                            @item.UltimaModifica?.ToString("dd/MM/yyyy HH:mm")
+                        </small>
                     </div>
 
                     <div class="col-lg-1 text-center">
                         <div class="dropdown">
-                            <button class="btn btn-light btn-sm text-secondary rounded-pill px-3 py-0 border" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                <i class="fas fa-ellipsis-h"></i>
+                            <button type="button" 
+                                class="btn btn-light btn-sm text-secondary rounded-pill px-w py-0 border"
+                                data-bs-toggle="dropdown"
+                                aria-expanded="false">
+                                    <i class="fas fa-ellipsis-h"></i>
                             </button>
 
                             <div class="dropdown-menu dropdown-menu-end shadow-sm">
-                                <button type="button" class="dropdown-item py-2 btn-copia-valore" data-valore="@item.Descrizione" title="Copia Valore">
-                                    <i class="fas fa-copy text-muted me-2 small"></i> Copia Valore
+                                <button type="button"
+                                    class="dropdown-item py-2 btn-copia-valore"
+                                    data-valore="@item.Descrizione">
+                                        <i class="fas fa-copy text-muted me-2 small"></i> Copia Valore
                                 </button>
-
-                                <button type="button" class="dropdown-item py-2 js-open-storico" data-id-source="@item.IdSource" data-chiave-hash="@item.ChiaveHash" title="Storico Azioni">
-                                    <i class="fas fa-clock-rotate-left"></i> Storico Azioni
-                                </button>
-
-                                <div class="dropdown-divider my-1"></div>
                                 
                                 <button type="button"
                                     class="dropdown-item py-2 @(Model.FlagEccezioni ? "js-open-eccezione" : "")"
                                     data-id-source="@item.IdSource"
                                     data-chiave-hash="@item.ChiaveHash"
                                     @(Model.FlagEccezioni ? "" : "disabled")>
-                                    <i class="fas fa-bell-slash text-muted me-2 small"></i> Eccezione
+                                        <i class="fas fa-ban text-muted me-2 small"></i> Eccezione
+                                </button>
+
+                                <div class="dropdown-divider my-1"></div>
+
+                                <button type="button"
+                                    class="dropdown-item py-2 js-open-storico"
+                                    data-id-source="@item.IdSource"
+                                    data-chiave-hash="@item.ChiaveHash">
+                                        <i class="fas fa-clock-rotate-left"></i> Storico Azioni
                                 </button>
                             </div>
                         </div>
@@ -267,17 +277,13 @@
             inviaAggiornamento(payload, $container);
         });
 
-        // 6. Chiamata AJAX
         function inviaAggiornamento(payload, $container) {
             $.post('@Url.Action("SaveActionState", "ControlliUatu")', payload, function (response) {
                 if (response.success) {
-
-                    // Aggiorna l'ID generato dal DB sia nel DOM che nella cache jQuery per evitare F5
                     if (response.idAzione) {
                         $container.data('id-azione', response.idAzione).attr('data-id-azione', response.idAzione);
                     }
 
-                    // Aggiorna il testo della data a video usando l'identificatore js-data-modifica
                     var $targetData = $container.find('.js-data-modifica');
                     if ($targetData.length && response.dataModifica) {
                         $targetData.text(response.dataModifica);

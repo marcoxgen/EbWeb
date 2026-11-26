@@ -1,11 +1,15 @@
-﻿namespace EbWeb.Models.Options;
+﻿using EbWeb.Models.Common.Options;
 
-public class RevisioniOptions
+namespace EbWeb.Models.Revisioni.Options;
+
+public class RevisioniOptions : SecurityOptions
 {
     public int PerPage { get; set; }
     public string[] ColonneObbligatorie { get; set; } = [];
+    public Dictionary<string, string> ValoriRossi { get; set; } = [];
+    public string[] ValoriRossiGenerici { get; set; } = [];
     public RevisioniOrderOptions Order { get; set; } = default!;
-}
+    }
 
 public class RevisioniOrderOptions
 {

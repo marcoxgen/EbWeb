@@ -13,6 +13,9 @@ public class ControlloUatuViewModel
     public string? Filtro { get; set; }
     public string? Descrizione { get; set; }
     public long NumeroRecord { get; set; }
+    public long NumeroNote { get; set; }
+    public long NumeroAnomalieRisolte { get; set; }
+    public bool IsAlert { get; set; } = false;
     public DateTime? UltimoAggiornamento { get; set; }
 
     public string RowCssClass => Priorita switch

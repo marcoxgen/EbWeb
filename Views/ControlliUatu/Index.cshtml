@@ -1,78 +1,216 @@
-@model List<ControlloUatuViewModel>
+@model ControlloUatuListViewModel
 
 <div class="mb-2">
-    <div class="d-flex align-items-center gap-3">
-        <img src="~/images/uatu-logo.png"
-             alt="Logo Uatu"
-             style="height:60px; letter-spacing:2px;">
+    <div class="d-flex align-items-center justify-content-between w-100">
+        <div class="d-flex align-items-center gap-3">
+            <img src="~/images/uatu-logo.png"
+                 alt="Logo Uatu"
+                 style="height:60px; letter-spacing:2px;">
 
-        <div class="d-flex flex-column" style="font-family:'Orbitron', sans-serif !important;">
-            <h1 class="mb-0 fw-bold" style="letter-spacing:2px;">
-                @ViewData["Title"]
-            </h1>
+            <div class="d-flex flex-column" style="font-family:'Orbitron', sans-serif !important;">
+                <h1 class="mb-0 fw-bold" style="letter-spacing:2px;">
+                    @ViewData["Title"]
+                </h1>
 
-            <small class="text-muted" style="letter-spacing:1px;">
-                THE WATCHER
-            </small>
+                <small class="text-muted" style="letter-spacing:1px;">
+                    THE WATCHER
+                </small>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <a href="@Url.Action("LogMfs", "ControlliUatu")" target="_blank" rel="noopener noreferrer" class="text-secondary text-decoration-underline me-2" title="Visualizza Log MFS">
+                <i class="fas fa-list-alt me-1"></i> Log Mirror FileSpot
+            </a>
+
+            <button id="btnRefresh" type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="tooltip" title="Aggiorna i dati">
+                <i class="fas fa-sync-alt"></i>
+            </button>
         </div>
     </div>
 
     <form asp-action="Index" method="get">
         <div class="bg-light border py-1">
             <div class="row text-center g-0 mx-0 px-2 fw-semibold">
-                <div class="col-lg-8">Anomalia</div>
+                <div class="col-lg-7">Anomalia</div>
                 <div class="col-lg-1">Nr Anomalie</div>
-                <div class="col-lg-2">Ultimo Aggiornamento</div>
+                <div class="col-lg-1">Nr Note</div>
+                <div class="col-lg-1">Nr Risolte</div>
+                <div class="col-lg-1">Ult.Aggiornamento</div>
                 <div class="col-lg-1"></div>
             </div>
         </div>
     </form>
 
-    @foreach (ControlloUatuViewModel controllo in Model)
+    @foreach (ControlloUatuViewModel controllo in Model.Controlli)
     {
         <div class="row g-0 border-bottom py-1 align-items-center mx-0 px-2 position-relative">
             <div class="position-absolute start-0 top-0 bottom-0 @controllo.RowCssClass" style="width: 6px;"></div>
 
-            <div class="col-lg-8 ps-3">
+            <div class="col-lg-7 ps-3">
                 <span class="text-truncate d-block">@controllo.Anomalia</span>
             </div>
+
             <div class="col-lg-1 text-center">
-                <span class="fw-semibold">@controllo.NumeroRecord</span>
+                <span id="badge-alert-@controllo.IdSource"
+                      class="badge rounded-pill @(controllo.IsAlert ? "bg-danger" : "bg-primary")">
+                    @controllo.NumeroRecord
+                </span>
             </div>
-            <div class="col-lg-2 text-center small text-muted">
+
+            <div class="col-lg-1 text-center">
+                <span class="fw-semibold">@controllo.NumeroNote</span>
+            </div>
+
+            <div class="col-lg-1 text-center">
+                <span class="fw-semibold">@controllo.NumeroAnomalieRisolte</span>
+            </div>
+
+            <div class="col-lg-1 text-center small text-muted">
                 <span data-animation data-timestamp="@controllo.UltimoAggiornamento?.ToString("yyyy-MM-ddTHH:mm:ss")"
                       title="@controllo.UltimoAggiornamento?.ToString("dd/MM/yyyy HH:mm:ss")">
                     @controllo.UltimoAggiornamentoFriendly
                 </span>
             </div>
-            <div class="col-lg-1 d-flex text-center justify-content-center">
-                <a asp-action="Detail"
-                   asp-route-idSource="@controllo.IdSource"
-                   title="Visualizza dettagli"
-                   class="text-secondary">
-                    <i class="fas fa-info-circle"></i>
-                </a>
+
+            <div class="col-lg-1 text-center">
+                <div class="dropdown">
+                    <button type="button"
+                        class="btn btn-light btn-sm text-secondary rounded-pill px-2 py-0 border"
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-bars small"></i>
+                    </button>
+
+                    <div class="dropdown-menu dropdown-menu-end shadow-sm">
+                        <a asp-action="Detail" asp-route-idSource="@controllo.IdSource" accesskey="@controllo.IdSource" class="dropdown-item py-2">
+                            <i class="fas fa-triangle-exclamation text-muted me-2 small"></i> Anomalie
+                        </a>
+
+                        <button type="button"
+                            class="dropdown-item py-2 js-disable-alert"
+                            data-id-source="@controllo.IdSource" @(!controllo.IsAlert ? "disabled" : "")>
+                                <i class="fas fa-bell-slash text-muted me-2 small"></i> Disabilita Alert
+                        </button>
+
+                        <div class="dropdown-divider my-1"></div>
+
+                        <button type="button"
+                            class="dropdown-item py-2 js-open-storico-source"
+                                data-id-source="@controllo.IdSource"
+                                data-anomalia="@controllo.Anomalia">
+                                    <i class="fas fa-clock-rotate-left text-muted me-2 small"></i> Storico Azioni
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     }
 </div>
 
-<script>
-    let lastRefresh = null;
+<div class="offcanvas offcanvas-end" tabindex="-1" id="offcanvasDettaglio" style="width: 75vw;">
+    <div class="offcanvas-header bg-white border-bottom shadow-sm">
+        <div>
+            <span class="badge bg-secondary me-2">STORICO</span>
+            <span id="titoloOffcanvas" class="fw-semibold"></span>
+        </div>
 
-    async function checkRefresh() {
-        const response = await fetch('@Url.Action("GetLastRefresh", "ControlliThanos2")');
-        const currentRefresh = await response.text();
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
 
-        if (lastRefresh === null) {
-            lastRefresh = currentRefresh;
-            return;
-        }
+    <div class="offcanvas-body" id="contenutoDettaglio"></div>
+</div>
 
-        if (currentRefresh !== lastRefresh) {
-            location.reload();
-        }
-    }
+@section Scripts {
+    <script>
+        document.getElementById('btnRefresh').addEventListener('click', async () => {
+            const button = document.getElementById('btnRefresh');
 
-    setInterval(checkRefresh, 10000);
-</script>
+            button.disabled = true;
+            button.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Aggiornamento...';
+
+            try {
+
+                await fetch('@Url.Action("RefreshView", "ControlliUatu")', {
+                    method: 'POST'
+                });
+
+                location.reload();
+            }
+            finally {
+
+                button.disabled = false;
+                button.innerHTML =
+                    '<i class="fas fa-sync-alt"></i> Aggiorna dati';
+            }
+        });
+
+        $(document).on('click', '.js-disable-alert', function () {
+            const $btn = $(this);
+            const idSource = $btn.data('id-source');
+
+            $.post('@Url.Action("DisableAlert", "ControlliUatu")', {
+                idSource: idSource
+            })
+            .done(function () {
+
+                $btn.prop('disabled', true);
+
+                $btn.closest('.dropdown-menu')
+                    .find('.js-disable-alert')
+                    .prop('disabled', true);
+
+                $('#badge-alert-' + idSource)
+                    .removeClass('bg-danger')
+                    .addClass('bg-primary');
+
+            })
+            .fail(function () {
+                alert('Errore durante la disattivazione dell\'alert.');
+            });
+        });
+
+        const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+        [...tooltipTriggerList].forEach(el => {
+            new bootstrap.Tooltip(el);
+        });
+
+        $(document).on('click', '.js-open-storico-source', function () {
+            const idSource = $(this).data('id-source');
+            const anomalia = $(this).data('anomalia');
+
+            $('#titoloOffcanvas').text(anomalia);
+
+            const offcanvasBody = $('#contenutoDettaglio');
+
+            offcanvasBody.html(`
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary"></div>
+                </div>
+            `);
+
+            const offcanvasEl = document.getElementById('offcanvasDettaglio');
+
+            let offcanvas = bootstrap.Offcanvas.getInstance(offcanvasEl);
+
+            if (!offcanvas) {
+                offcanvas = new bootstrap.Offcanvas(offcanvasEl);
+            }
+
+            offcanvas.show();
+
+            $.get('@Url.Action("StoricoAzioni", "ControlliUatu")', {
+                idSource: idSource
+            })
+            .done(function (html) {
+                offcanvasBody.html(html);
+            })
+            .fail(function () {
+                offcanvasBody.html(`
+                    <div class="alert alert-danger">
+                        Errore durante il caricamento delle azioni.
+                    </div>
+                `);
+            });
+        });
+    </script>
+}

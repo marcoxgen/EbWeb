@@ -1,0 +1,158 @@
+﻿@model TracciatiConfrontoViewModel
+
+@if (Model.Fogli.Count == 0)
+{
+    <div class="alert alert-secondary mb-0">
+        Nessun dato di tracciato disponibile per il confronto.
+    </div>
+}
+else
+{
+    <ul class="nav nav-tabs mb-3" role="tablist">
+        @for (var i = 0; i < Model.Fogli.Count; i++)
+        {
+            var tab = Model.Fogli[i];
+            var isFirst = i == 0;
+            var paneId = $"sheet-pane-{i}";
+            var badgeClass = tab.StatoFoglio switch
+            {
+                "OK" => "bg-success",
+                "Mancante" => "bg-danger",
+                _ => "bg-warning text-dark"
+            };
+
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(isFirst ? "active" : "") py-2 px-3"
+                        id="sheet-tab-@i"
+                        data-bs-toggle="tab"
+                        data-bs-target="#@paneId"
+                        type="button"
+                        role="tab"
+                        aria-controls="@paneId"
+                        aria-selected="@(isFirst ? "true" : "false")">
+                    <i class="fas fa-file-excel me-1 text-success small"></i>
+                    <span style="white-space: pre;">@TracciatiConfrontoViewModel.VisualizzaSpazi(tab.ChiaveFoglio)</span>
+                    <span class="badge rounded-pill @badgeClass ms-1">@tab.StatoFoglio</span>
+
+                    @if (tab.CountSpaziTrovato > 0)
+                    {
+                        <span class="badge rounded-pill bg-warning text-dark ms-1" title="Colonne con spazi nel tracciato trovato">
+                            <i class="fas fa-text-width me-1"></i>@tab.CountSpaziTrovato
+                        </span>
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+
+    <div class="tab-content">
+        @for (var i = 0; i < Model.Fogli.Count; i++)
+        {
+            var tab = Model.Fogli[i];
+            var isFirst = i == 0;
+            var paneId = $"sheet-pane-{i}";
+
+            <div class="tab-pane fade @(isFirst ? "show active" : "")"
+                 id="@paneId"
+                 role="tabpanel"
+                 aria-labelledby="sheet-tab-@i">
+
+                @if (tab.Righe.Count == 0)
+                {
+                    <div class="text-muted small">Nessuna colonna presente per questo foglio.</div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 44%;">
+                                        <i class="fas fa-cog text-secondary me-1"></i>
+                                        Tracciato di default
+                                        <span class="badge bg-secondary-subtle text-secondary border ms-1">@tab.DefaultCount</span>
+                                    </th>
+                                    <th class="text-center" style="width: 60px;">#</th>
+                                    <th style="width: 44%;">
+                                        <i class="fas fa-file-alt text-primary me-1"></i>
+                                        Tracciato file
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1">@tab.TrovatoCount</span>
+                                    </th>
+                                    <th class="text-center" style="width: 110px;">Esito</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var riga in tab.Righe)
+                                {
+                                    var isMancante = riga.NomeDefault is not null && riga.NomeTrovato is null;
+                                    var isAggiunto = riga.NomeDefault is null && riga.NomeTrovato is not null;
+                                    var rowClass = riga.IsOk ? "" : (isAggiunto ? "table-warning" : "table-danger");
+
+                                    <tr class="@rowClass">
+                                        <td>
+                                            @if (riga.NomeDefault is not null)
+                                            {
+                                                <code class="text-dark" style="white-space: pre;">@TracciatiConfrontoViewModel.VisualizzaSpazi(riga.NomeDefault)</code>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted fst-italic">—</span>
+                                            }
+                                        </td>
+
+                                        <td class="text-center fw-semibold text-muted">@riga.Ordine</td>
+
+                                        <td>
+                                            @if (riga.NomeTrovato is not null)
+                                            {
+                                                <code class="text-dark" style="white-space: pre;">@TracciatiConfrontoViewModel.VisualizzaSpazi(riga.NomeTrovato)</code>
+                                                @if (riga.HaSpaziTrovato)
+                                                {
+                                                    <span class="badge bg-warning text-dark ms-1" title="Spazi iniziali, finali o doppi">
+                                                        <i class="fas fa-exclamation-triangle me-1"></i>Spazi
+                                                    </span>
+                                                }
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted fst-italic">—</span>
+                                            }
+                                        </td>
+
+                                        <td class="text-center">
+                                            @if (riga.IsOk)
+                                            {
+                                                <span class="text-success fw-semibold">
+                                                    <i class="fas fa-check me-1"></i>OK
+                                                </span>
+                                            }
+                                            else if (isMancante)
+                                            {
+                                                <span class="badge bg-danger">
+                                                    <i class="fas fa-minus-circle me-1"></i>Mancante
+                                                </span>
+                                            }
+                                            else if (isAggiunto)
+                                            {
+                                                <span class="badge bg-warning text-dark">
+                                                    <i class="fas fa-plus-circle me-1"></i>Extra
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-danger">
+                                                    <i class="fas fa-not-equal me-1"></i>Diverso
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+            </div>
+        }
+    </div>
+}

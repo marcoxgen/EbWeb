@@ -4,10 +4,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <PublishIISAssets>true</PublishIISAssets>
   </PropertyGroup>
-
+  
   <ItemGroup>
-    <Compile Remove="Models\ViewModels\Automobile.cs" />
+    <Compile Remove="Models\IndirizzarioNeb\Entities\SocioCollegato.cs" />
+    <Compile Remove="Models\IndirizzarioNeb\ViewModels\SocioSearchDto.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -17,6 +19,7 @@
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.1" />
     <PackageReference Include="Dapper" Version="2.1.79" />
+    <PackageReference Include="FuzzySharp" Version="2.0.2" />
     <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
     <PackageReference Include="Hangfire.SqlServer" Version="1.8.25" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.Negotiate" Version="10.0.12" />
@@ -35,5 +38,30 @@
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.152.0" />
     <PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.12" />
   </ItemGroup>
+  
+  <Target Name="ZipAndMovePublish" AfterTargets="AfterPublish">
+    <PropertyGroup>
+      <TempDir>C:\Temp\PublishZip</TempDir>
+      <StageDir>$(TempDir)\stage</StageDir>
+      <DestDir>O:\Scambio Dati\GCP - EbWeb</DestDir>
+      <NomeZip>$(MSBuildProjectName)_$([System.DateTime]::Now.ToString('yyyyMMdd_HHmm')).zip</NomeZip>
+      <ZipLocale>$(TempDir)\$(NomeZip)</ZipLocale>
+    </PropertyGroup>
 
+    <RemoveDir Directories="$(StageDir)" />
+    <MakeDir Directories="$(StageDir)\publish;$(DestDir)" />
+
+    <ItemGroup>
+      <_PubFiles Include="$(PublishDir)**\*" />
+    </ItemGroup>
+
+    <Copy SourceFiles="@(_PubFiles)"
+          DestinationFiles="@(_PubFiles->'$(StageDir)\publish\%(RecursiveDir)%(Filename)%(Extension)')" />
+
+    <ZipDirectory SourceDirectory="$(StageDir)" DestinationFile="$(ZipLocale)" Overwrite="true" />
+    <Copy SourceFiles="$(ZipLocale)" DestinationFolder="$(DestDir)" OverwriteReadOnlyFiles="true" />
+    <Delete Files="$(ZipLocale)" />
+    <RemoveDir Directories="$(StageDir)" />
+  </Target>
+  
 </Project>

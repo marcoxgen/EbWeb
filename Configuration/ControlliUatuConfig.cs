@@ -12,7 +12,7 @@ public static class ControlliUatuConfig
         services.Configure<ControlliUatuOptions>(configuration.GetSection("ControlliUatu"));
         
         services.AddDbContext<ControlliDWHDbContext>(options =>
-            options.UseSqlServer(configuration.GetConnectionString("Controlli_DWH")));
+            options.UseSqlServer(configuration.GetConnectionString("Controlli_DWH_Prod")));
         
         services.AddTransient<IControlloUatuService, EFCoreControlloUatuService>();
 

@@ -15,11 +15,29 @@ public class ControlliUatuController : Controller
 
     public async Task<IActionResult> Index()
     {
+        var ambiente = HttpContext.Session.GetString("Ambiente") ?? "Svil";
+
         ViewData["Title"] = "UATU";
 
-        var viewModel = await _controlloUatuService.GetControlliUatuAsync();
+        var controlli = await _controlloUatuService.GetControlliUatuAsync();
+
+        var viewModel = new ControlloUatuListViewModel
+        {
+            IsProd = HttpContext.Session.GetString("Ambiente") == "Prod",
+            Controlli = controlli
+        };
 
         return View(viewModel);
+    }
+
+    [HttpPost]
+    public IActionResult CambiaAmbiente(bool isProd)
+    {
+        HttpContext.Session.SetString(
+            "Ambiente",
+            isProd ? "Prod" : "Svil");
+
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpGet]
@@ -43,7 +61,6 @@ public class ControlliUatuController : Controller
     {
         try
         {
-            // 1. Il servizio salva/aggiorna il DB e restituisce l'oggetto con l'ID e la data aggiornata
             var risultato = await _controlloUatuService.AggiornaAzioneAsync(azione);
 
             return Json(new
@@ -55,7 +72,6 @@ public class ControlliUatuController : Controller
         }
         catch (Exception ex)
         {
-            // 2. In caso di errore, si restituisce success = false senza riferimenti a proprieta inesistenti
             return Json(new
             {
                 success = false,
@@ -65,8 +81,10 @@ public class ControlliUatuController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> StoricoAzioni(int idSource, string chiaveHash)
+    public async Task<IActionResult> StoricoAzioni(int idSource, string? chiaveHash)
     {
+        ViewBag.DaIndex = string.IsNullOrEmpty(chiaveHash);
+
         var model = await _controlloUatuService
             .GetStoricoAzioniAsync(idSource, chiaveHash);
 
@@ -97,5 +115,84 @@ public class ControlliUatuController : Controller
         {
             return StatusCode(500, ex.ToString());
         }
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> RefreshView()
+    {
+        await _controlloUatuService.RefreshView();
+
+        TempData["Success"] = "Aggiornamento completato.";
+
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DisableAlert(int idSource)
+    {
+        await _controlloUatuService.DisableAlertAsync(idSource);
+
+        return Json(new { success = true });
+    }
+
+    public async Task<IActionResult> LogMfs(LogMfsListInputModel model)
+    {
+        var result = await _controlloUatuService.GetLogMfsAsync(model);
+
+        ViewData["Title"] = "Log Mirror FileSpot";
+
+        var viewModel = new LogMfsListViewModel
+        {
+            LogMfs = result,
+            Input = model
+        };
+
+        return View(viewModel);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetPacchetti()
+    {
+        return Json(await _controlloUatuService.GetPacchettiLookupAsync());
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteLogMassivo(List<int> idLog)
+    {
+        await _controlloUatuService.DeleteLogMassivoAsync(idLog);
+
+        return Ok();
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> SetLavorato(int idLog)
+    {
+        await _controlloUatuService.SetLavoratoAsync(idLog);
+
+        return Ok();
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteLog(int idLog)
+    {
+        await _controlloUatuService.DeleteLogAsync(idLog);
+
+        return Ok();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ConfrontaTracciati(int idLog)
+    {
+        var vm = await _controlloUatuService.CaricaConfrontoTracciatiAsync(idLog);
+
+        return PartialView("_ConfrontoTracciati", vm);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> AggiornaTracciato(int idLog)
+    {
+        var modifiche = await _controlloUatuService.AggiornaTracciatoAsync(idLog);
+
+        return Ok(modifiche);
     }
 }

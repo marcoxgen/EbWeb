@@ -1,13 +1,18 @@
-using Dapper;
+using DocumentFormat.OpenXml.InkML;
+using EbWeb.Models.Common.Services.Application;
+using EbWeb.Models.ControlliUatu.Entities;
+using EbWeb.Models.ControlliUatu.Enums;
+using EbWeb.Models.ControlliUatu.InputModels;
+using EbWeb.Models.ControlliUatu.Options;
+using EbWeb.Models.ControlliUatu.Results;
+using EbWeb.Models.ControlliUatu.Services.Infrastructure;
+using EbWeb.Models.ControlliUatu.ViewModels;
 using Hangfire;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.Data;
-using EbWeb.Models.Common.Services.Application;
-using EbWeb.Models.ControlliUatu.Entities;
-using EbWeb.Models.ControlliUatu.InputModels;
-using EbWeb.Models.ControlliUatu.Services.Infrastructure;
-using EbWeb.Models.ControlliUatu.ViewModels;
+using System.Text.Json;
 
 namespace EbWeb.Models.ControlliUatu.Services.Application;
 
@@ -15,15 +20,24 @@ public class EFCoreControlloUatuService : IControlloUatuService
 {
     private readonly ControlliDWHDbContext _dbContext;
     private readonly IUserService _userService;
+    private readonly IOptionsMonitor<ControlliUatuOptions> _controlliOptions;
 
-    public EFCoreControlloUatuService(ControlliDWHDbContext dbContext, IUserService userService)
+    private readonly IEmailService _emailService;
+
+    public EFCoreControlloUatuService(
+        ControlliDWHDbContext dbContext,
+        IUserService userService,
+        IOptionsMonitor<ControlliUatuOptions> controlliOptions,
+        IEmailService emailService)
     {
         _dbContext = dbContext;
         _userService = userService;
+        _controlliOptions = controlliOptions;
+        _emailService = emailService;
     }
 
     public async Task<List<ControlloUatuViewModel>> GetControlliUatuAsync()
-    {
+        {
         return await _dbContext.Sources
             .AsNoTracking()
             .Where(x => x.Abilitato && x.NumeroRecord != 0)
@@ -35,6 +49,9 @@ public class EFCoreControlloUatuService : IControlloUatuService
                 Anomalia = x.Anomalia,
                 Priorita = x.Priorita,
                 NumeroRecord = x.NumeroRecord,
+                NumeroNote = x.NumeroNote,
+                NumeroAnomalieRisolte = x.NumeroAnomalieRisolte,
+                IsAlert = x.IsAlert,
                 UltimoAggiornamento = x.UltimoAggiornamento
             })
             .ToListAsync();
@@ -47,39 +64,111 @@ public class EFCoreControlloUatuService : IControlloUatuService
             .Where(x => x.Abilitato)
             .ToListAsync();
 
-            var connection = _dbContext.Database.GetDbConnection();
-
-            if (connection.State != ConnectionState.Open)
+        var azioniStats = await _dbContext.Azioni
+            .Where(a => a.Attiva)
+            .GroupBy(a => a.IdSource)
+            .Select(g => new
             {
-                await connection.OpenAsync();
+                IdSource = g.Key,
+                NumeroNote = g.Count(x => !string.IsNullOrWhiteSpace(x.Nota)),
+                NumeroAnomalieRisolte = g.Count(x => x.Risolta)
+            })
+            .ToDictionaryAsync(x => x.IdSource);
+
+        foreach (var source in sources)
+        {
+            if (azioniStats.TryGetValue(source.IdSource, out var stat))
+            {
+                source.NumeroNote = stat.NumeroNote;
+                source.NumeroAnomalieRisolte = stat.NumeroAnomalieRisolte;
+            }
+            else
+            {
+                source.NumeroNote = 0;
+                source.NumeroAnomalieRisolte = 0;
             }
 
-            foreach (var source in sources)
+            try
             {
-                var sql = $"SELECT COUNT(DISTINCT {source.Descrizione}) " +
-                    $"FROM [{source.NomeSchema}].[{source.NomeOggetto}]";
+                var anomalie = await CaricaAnomalieAsync(source);
 
-                if (!string.IsNullOrWhiteSpace(source.Filtro))
+                source.NumeroRecord = anomalie.Count;
+
+                if (source.Priorita <= _controlliOptions.CurrentValue.PrioritaAlert)
                 {
-                    sql += $" WHERE {source.Filtro}";
-                }
+                    var chiaviEsistenti = await _dbContext.Azioni
+                        .Where(a => a.IdSource == source.IdSource && a.Attiva)
+                        .Select(a => a.ChiaveHash)
+                        .ToHashSetAsync();
 
-                long count;
+                    var nuoveAnomalie = anomalie
+                        .Where(a => !chiaviEsistenti.Contains(a.ChiaveHash))
+                        .ToList();
 
-                try
-                {
-                    count = await connection.ExecuteScalarAsync<long>(
-                        new CommandDefinition(sql, commandTimeout: 60));
+                    foreach (var anomalia in nuoveAnomalie)
+                    {
+                        _dbContext.Azioni.Add(new Azione
+                        {
+                            IdSource = source.IdSource,
+                            Descrizione = anomalia.Descrizione,
+                            ChiaveHash = anomalia.ChiaveHash,
+                            Attiva = true
+                        });
+                    }
 
-                    source.NumeroRecord = count;
-                    source.UltimoAggiornamento = DateTime.Now;
-                }
-                catch (SqlException ex) when (ex.Number == -2)
-                {
-                    source.NumeroRecord = 0;
-                    source.UltimoAggiornamento = DateTime.Now;
+                    if (!source.IsAlert && nuoveAnomalie.Count >= _controlliOptions.CurrentValue.SogliaAlert)
+                    {
+                        source.IsAlert = true;
+
+                        var oggetto = nuoveAnomalie.Count == 1
+                            ? $"Alert UATU - {source.Anomalia} (1 nuova anomalia)"
+                            : $"Alert UATU - {source.Anomalia} ({nuoveAnomalie.Count} nuove anomalie)";
+
+                        var elencoAnomalie = string.Join(
+                            "",
+                            nuoveAnomalie
+                                .Select(a => a.Descrizione)
+                                .Distinct()
+                                .Select(d => $"<li>{System.Net.WebUtility.HtmlEncode(d)}</li>")
+                        );
+
+                        var messaggio = $"""
+                            <html>
+                                <body style="font-family:Segoe UI,Arial,sans-serif;font-size:14px">
+                                    <p style="margin-top:20px;">
+                                        È stata raggiunta la soglia di alert configurata per il controllo.
+                                    </p>
+                                    <p>Dettaglio anomalie rilevate:</p>
+                                    <ul>
+                                        {elencoAnomalie}
+                                    </ul>
+                                    <p>
+                                        Per l'analisi e la presa in carico delle anomalie accedere a
+                                        <a href="https://intranet-apps.emilbanca.it/EbWeb/ControlliUatu">UATU</a>
+                                    </p>
+                                </body>
+                            </html>
+                            """;
+
+                        await _emailService.SendAsync(
+                            _controlliOptions.CurrentValue.DestinatariAlert,
+                            oggetto,
+                            messaggio,
+                            true);
+                    }
                 }
             }
+            catch (SqlException ex) when (ex.Number == -2)
+            {
+                source.NumeroRecord = 0;
+            }
+            catch
+            {
+                source.NumeroRecord = 0;
+            }
+
+            source.UltimoAggiornamento = DateTime.Now;
+        }
 
         await _dbContext.SaveChangesAsync();
     }
@@ -95,82 +184,92 @@ public class EFCoreControlloUatuService : IControlloUatuService
     {
         int? idSource = model.IdSource;
 
-        var source = await _dbContext.Sources
-            .SingleOrDefaultAsync(s => s.IdSource == idSource);
-
-        if (source == null || !idSource.HasValue)
+        if (!idSource.HasValue)
         {
             return new AnomaliaListViewModel();
         }
 
-        var queryChiaviSorgente = $@"
-        SELECT DISTINCT CONVERT(varchar(64), HASHBYTES('SHA2_256', {source.Descrizione}), 2) AS Value
-        FROM [{source.NomeSchema}].[{source.NomeOggetto}]
-        WHERE Attiva = 1";
+        var source = await _dbContext.Sources
+            .SingleOrDefaultAsync(s => s.IdSource == idSource.Value);
 
-        if (!string.IsNullOrWhiteSpace(source.Filtro))
+        if (source == null)
         {
-            queryChiaviSorgente += $" WHERE {source.Filtro}";
+            return new AnomaliaListViewModel();
         }
 
-        var chiaviValide = _dbContext.Database.SqlQueryRaw<string>(queryChiaviSorgente);
+        List<AnomaliaViewModel> anomalie;
+        int totalCount;
 
-        await _dbContext.Azioni
-            .Where(a => a.IdSource == idSource.Value
-                     && a.Attiva
-                     && !chiaviValide.Contains(a.ChiaveHash))
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(a => a.Attiva, false)
-                .SetProperty(a => a.DataDisattivazione, DateTime.Now));
-
-        var countSql = $"SELECT COUNT(DISTINCT {source.Descrizione}) AS Value FROM [{source.NomeSchema}].[{source.NomeOggetto}]";
-        if (!string.IsNullOrWhiteSpace(source.Filtro))
+        if (source.Priorita <= _controlliOptions.CurrentValue.PrioritaAlert)
         {
-            countSql += $" WHERE {source.Filtro}";
+            totalCount = await _dbContext.Azioni
+                .CountAsync(a =>
+                    a.IdSource == idSource.Value &&
+                    a.Attiva);
+
+            anomalie = await _dbContext.Azioni
+                .Where(a =>
+                    a.IdSource == idSource.Value &&
+                    a.Attiva)
+                .OrderBy(a => a.Descrizione)
+                .Skip(model.Offset)
+                .Take(model.Limit)
+                .Select(a => new AnomaliaViewModel
+                {
+                    IdAzione = a.IdAzione,
+                    IdSource = a.IdSource,
+                    Descrizione = a.Descrizione,
+                    ChiaveHash = a.ChiaveHash,
+                    Nota = a.Nota,
+                    Risolta = a.Risolta,
+                    Attiva = a.Attiva,
+                    UltimaModifica = a.UltimaModifica,
+                    DataDisattivazione = a.DataDisattivazione,
+                    Utente = a.Utente
+                })
+                .ToListAsync();
         }
+        else
+        {
+            var anomalieQuery = await CaricaAnomalieAsync(source);
 
-        int totalCount = await _dbContext.Database
-            .SqlQueryRaw<int>(countSql)
-            .SingleOrDefaultAsync();
+            var azioni = await _dbContext.Azioni
+                .Where(a =>
+                    a.IdSource == idSource.Value &&
+                    a.Attiva == true)
+                .ToDictionaryAsync(a => a.ChiaveHash!);
 
-        var sql = $@"
-        WITH SourceRows AS
-        (
-            SELECT DISTINCT
-                {source.Descrizione} AS Descrizione,
-                CONVERT(varchar(64), HASHBYTES('SHA2_256', {source.Descrizione}), 2) AS ChiaveHash
-            FROM [{source.NomeSchema}].[{source.NomeOggetto}]";
+            totalCount = anomalieQuery.Count;
 
-            if (!string.IsNullOrWhiteSpace(source.Filtro))
-            {
-                sql += $" WHERE {source.Filtro}";
-            }
+            anomalie = anomalieQuery
+                .Select(a =>
+                {
+                    var vm = new AnomaliaViewModel
+                    {
+                        IdSource = a.IdSource,
+                        Descrizione = a.Descrizione,
+                        ChiaveHash = a.ChiaveHash
+                    };
 
-            sql += $@"
-        )
-        SELECT
-            s.ChiaveHash,
-            {{0}} AS IdSource,
-            s.Descrizione,
-            n.IdAzione,
-            n.Nota,
-            n.UltimaModifica,
-            n.Risolta,
-            ISNULL(n.Attiva, 1) AS Attiva,
-            n.DataDisattivazione,
-            n.Utente
-        FROM SourceRows s
-        LEFT JOIN Thanos.Azioni n
-            ON n.ChiaveHash = s.ChiaveHash
-            AND n.IdSource = {{0}}
-        WHERE (n.Attiva IS NULL OR n.Attiva <> 0)
-        ORDER BY s.Descrizione 
-        OFFSET {{1}} ROWS 
-        FETCH NEXT {{2}} ROWS ONLY";
+                    if (!string.IsNullOrEmpty(a.ChiaveHash) &&
+                        azioni.TryGetValue(a.ChiaveHash, out var azione))
+                    {
+                        vm.IdAzione = azione.IdAzione;
+                        vm.Nota = azione.Nota;
+                        vm.Risolta = azione.Risolta;
+                        vm.Attiva = azione.Attiva;
+                        vm.UltimaModifica = azione.UltimaModifica;
+                        vm.DataDisattivazione = azione.DataDisattivazione;
+                        vm.Utente = azione.Utente;
+                    }
 
-        var anomalie = await _dbContext.Database
-            .SqlQueryRaw<AnomaliaViewModel>(sql, idSource.Value, model.Offset, model.Limit)
-            .ToListAsync();
+                    return vm;
+                })
+                .OrderBy(a => a.Descrizione)
+                .Skip(model.Offset)
+                .Take(model.Limit)
+                .ToList();
+        }
 
         return new AnomaliaListViewModel
         {
@@ -183,6 +282,40 @@ public class EFCoreControlloUatuService : IControlloUatuService
                 Results = anomalie
             }
         };
+    }
+
+    private async Task<List<AnomaliaQueryResult>> CaricaAnomalieAsync(Source source)
+    {
+        var sql = $@"
+            SELECT DISTINCT
+                {source.IdSource} AS IdSource,
+                {source.Descrizione} AS Descrizione,
+                CONVERT(varchar(64), HASHBYTES('SHA2_256', {source.Descrizione}), 2) AS ChiaveHash
+            FROM [{source.NomeSchema}].[{source.NomeOggetto}]";
+
+        if (!string.IsNullOrWhiteSpace(source.Filtro))
+        {
+            sql += $" WHERE ({source.Filtro})";
+        }
+
+        var anomalie = await _dbContext.Database
+            .SqlQueryRaw<AnomaliaQueryResult>(sql)
+            .ToListAsync();
+
+        var chiaviTrovate = anomalie
+            .Select(x => x.ChiaveHash)
+            .ToList();
+
+        await _dbContext.Azioni
+            .Where(a =>
+                a.IdSource == source.IdSource &&
+                a.Attiva &&
+                !chiaviTrovate.Contains(a.ChiaveHash))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(a => a.Attiva, false)
+                .SetProperty(a => a.DataDisattivazione, DateTime.Now));
+
+        return anomalie;
     }
 
     public async Task<EsitoAzioneViewModel> AggiornaAzioneAsync(AggiornaAzioneInputModel aggiornaAzione)
@@ -225,16 +358,23 @@ public class EFCoreControlloUatuService : IControlloUatuService
         return new EsitoAzioneViewModel
         {
             IdAzione = azione.IdAzione,
-            DataModificaFormatted = azione.UltimaModifica?.ToString("dd/MM/yyyy") ?? string.Empty
+            DataModificaFormatted = azione.UltimaModifica?.ToString("dd/MM/yyyy hh:mm") ?? string.Empty
         };
     }
 
-    public async Task<List<AnomaliaViewModel>> GetStoricoAzioniAsync(int idSource, string chiaveHash)
+    public async Task<List<AnomaliaViewModel>> GetStoricoAzioniAsync(int idSource, string? chiaveHash = null)
     {
-        return await _dbContext.Azioni
-            .Where(x => x.IdSource == idSource
-                     && x.ChiaveHash == chiaveHash)
-            .OrderByDescending(x => x.UltimaModifica)
+        IQueryable<Azione> query = _dbContext.Azioni
+            .Where(x => x.IdSource == idSource);
+
+        if (!string.IsNullOrEmpty(chiaveHash))
+        {
+            query = query.Where(x => x.ChiaveHash == chiaveHash);
+        }
+
+        return await query
+            .OrderBy(x => x.Descrizione)
+            .ThenByDescending(x => x.UltimaModifica)
             .Select(x => new AnomaliaViewModel
             {
                 IdAzione = x.IdAzione,
@@ -340,7 +480,7 @@ public class EFCoreControlloUatuService : IControlloUatuService
         return new EccezioneViewModel
         {
             IdSource = idSource,
-            Eccezioni = source.Eccezioni,
+            Eccezioni = source.Eccezioni ?? string.Empty,
             Colonne = colonne.Select(x => new ColonnaEccezioneViewModel
             {
                 Posizione = x.Posizione,
@@ -358,7 +498,10 @@ public class EFCoreControlloUatuService : IControlloUatuService
 
     public async Task SalvaEccezioneAsync(IFormCollection form)
     {
-        int idSource = int.Parse(form["IdSource"]);
+        if (!int.TryParse(form["IdSource"], out int idSource))
+        {
+            throw new InvalidOperationException("IdSource non valido");
+        }
 
         var source = await _dbContext.Sources
             .SingleAsync(x => x.IdSource == idSource);
@@ -409,5 +552,315 @@ public class EFCoreControlloUatuService : IControlloUatuService
         )";
 
         await command.ExecuteNonQueryAsync();
+    }
+
+    public async Task DisableAlertAsync(int idSource)
+    {
+        Source? source = await _dbContext.Sources
+            .FirstOrDefaultAsync(x => x.IdSource == idSource);
+
+        if (source == null)
+        {
+            return;
+        }
+
+        source.IsAlert = false;
+
+        await _dbContext.SaveChangesAsync();
+    }
+
+    public async Task<ListViewModel<LogMfsViewModel>> GetLogMfsAsync(LogMfsListInputModel model)
+    {
+        IQueryable<LogMfs> baseQuery = _dbContext.LogMfs
+            .Include(x => x.Pacchetto);
+
+        if (model.IdPacchetto.HasValue)
+        {
+            baseQuery = baseQuery.Where(x =>
+                x.IdPacchetto == model.IdPacchetto);
+        }
+
+        switch (model.StatoLavorazione)
+        {
+            case StatoLavorazione.Lavorati:
+                baseQuery = baseQuery.Where(x => x.DataLavorazione != null);
+                break;
+
+            case StatoLavorazione.NonLavorati:
+                baseQuery = baseQuery.Where(x => x.DataLavorazione == null);
+                break;
+
+            case StatoLavorazione.Tutti:
+                break;
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.NomeFile))
+        {
+            baseQuery = baseQuery.Where(x =>
+                x.NomeFile != null &&
+                x.NomeFile.Contains(model.NomeFile));
+        }
+
+        switch (model.OrderBy)
+        {
+            case "IdLog":
+                baseQuery = model.Ascending
+                    ? baseQuery.OrderBy(x => x.IdLog)
+                    : baseQuery.OrderByDescending(x => x.IdLog);
+                break;
+
+            case "DataLog":
+                baseQuery = model.Ascending
+                    ? baseQuery.OrderBy(x => x.DataLog)
+                    : baseQuery.OrderByDescending(x => x.DataLog);
+                break;
+
+            case "Pacchetto":
+                baseQuery = model.Ascending
+                    ? baseQuery.OrderBy(x => x.Pacchetto.Pacchetto)
+                    : baseQuery.OrderByDescending(x => x.Pacchetto.Pacchetto);
+                break;
+
+            case "NomeFile":
+                baseQuery = model.Ascending
+                    ? baseQuery.OrderBy(x => x.NomeFile)
+                    : baseQuery.OrderByDescending(x => x.NomeFile);
+                break;
+
+            case "DataCreazione":
+                baseQuery = model.Ascending
+                    ? baseQuery.OrderBy(x => x.DataCreazione)
+                    : baseQuery.OrderByDescending(x => x.DataCreazione);
+                break;
+
+            case "DataLavorazione":
+                baseQuery = model.Ascending
+                    ? baseQuery.OrderBy(x => x.DataLavorazione)
+                    : baseQuery.OrderByDescending(x => x.DataLavorazione);
+                break;
+
+            default:
+                baseQuery = baseQuery.OrderByDescending(x => x.IdLog);
+                break;
+        }
+
+        int totalCount = await baseQuery.CountAsync();
+
+        List<LogMfsViewModel> results = await baseQuery
+            .AsNoTracking()
+            .Skip(model.Offset)
+            .Take(model.Limit)
+            .Select(x => new LogMfsViewModel
+            {
+                IdLog = x.IdLog,
+                DataLog = x.DataLog,
+                IdPacchetto = x.IdPacchetto,
+                Pacchetto = x.Pacchetto.Pacchetto,
+                Cartella = x.Pacchetto.Cartella.Trim(),
+                TipoFile = x.Pacchetto.TipoFile,
+                NomeFile = x.NomeFile,
+                DataCreazione = x.DataCreazione,
+                DataLavorazione = x.DataLavorazione,
+                TipoFileValido = x.TipoFileValido,
+                TracciatoValido = x.TracciatoValido,
+                MessaggioErrore = x.MessaggioErrore
+            })
+            .ToListAsync();
+
+        return new ListViewModel<LogMfsViewModel>
+        {
+            Results = results,
+            TotalCount = totalCount
+        };
+    }
+
+    public async Task<IEnumerable<SelectOptionsViewModel>> GetPacchettiLookupAsync()
+    {
+        return await _dbContext.PacchettiMfs
+            .AsNoTracking()
+            .OrderBy(x => x.Pacchetto)
+            .ThenBy(x => x.Cartella)
+            .Select(x => new SelectOptionsViewModel
+            {
+                Value = x.IdPacchetto.ToString(),
+                Text = $"{x.Pacchetto} ({x.Cartella})"
+            })
+            .ToListAsync();
+    }
+    public async Task DeleteLogMassivoAsync(List<int> idLog)
+    {
+        var logs = await _dbContext.LogMfs
+            .Where(x => idLog.Contains(x.IdLog))
+            .ToListAsync();
+
+        _dbContext.LogMfs.RemoveRange(logs);
+
+        await _dbContext.SaveChangesAsync();
+    }
+
+    public async Task SetLavoratoAsync(int idLog)
+    {
+        var log = await _dbContext.LogMfs
+            .FirstOrDefaultAsync(x => x.IdLog == idLog);
+
+        if (log == null)
+            return;
+
+        log.DataLavorazione = DateTime.Now;
+
+        await _dbContext.SaveChangesAsync();
+    }
+
+    public async Task DeleteLogAsync(int idLog)
+    {
+        var log = await _dbContext.LogMfs
+            .FirstOrDefaultAsync(x => x.IdLog == idLog);
+
+        if (log == null)
+            return;
+
+        _dbContext.LogMfs.Remove(log);
+
+        await _dbContext.SaveChangesAsync();
+    }
+
+    public async Task<TracciatiConfrontoViewModel> CaricaConfrontoTracciatiAsync(int idLog)
+    {
+        var log = await _dbContext.LogMfs
+            .AsNoTracking()
+            .Where(x => x.IdLog == idLog)
+            .Select(x => new
+            {
+                x.IdPacchetto,
+                x.TracciatoJson
+            })
+            .FirstOrDefaultAsync();
+
+        if (log is null)
+            return new TracciatiConfrontoViewModel();
+
+        var defaultSheets = await CaricaTracciatoDefaultAsync(log.IdPacchetto);
+        var foundSheets = MappaTracciatoTrovato(log.TracciatoJson);
+
+        var risultato = new TracciatiConfrontoResult(defaultSheets, foundSheets);
+        return TracciatiConfrontoViewModel.DaRisultato(risultato);
+    }
+
+    public async Task<List<FoglioTracciatoResult>> CaricaTracciatoDefaultAsync(int idPacchetto)
+    {
+        var pacchetto = await _dbContext.PacchettiMfs
+            .AsNoTracking()
+            .Include(p => p.Fogli)
+                .ThenInclude(f => f.Colonne)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.IdPacchetto == idPacchetto);
+
+        var defaultSheets = (pacchetto?.Fogli ?? [])
+            .Select(f => new FoglioTracciatoResult(
+                f.NomeFoglio,
+                (f.Colonne ?? [])
+                    .OrderBy(c => c.Ordine)
+                    .Select(c => new ColonnaTracciatoResult(c.Source, c.Ordine))
+                    .ToList()
+            ))
+            .ToList();
+
+        return defaultSheets;
+    }
+
+    private static List<FoglioTracciatoResult> MappaTracciatoTrovato(string? tracciatoJson)
+    {
+        if (string.IsNullOrWhiteSpace(tracciatoJson))
+            return [];
+
+        var dict = JsonSerializer.Deserialize<Dictionary<string, FoglioRaw>>(
+            tracciatoJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        if (dict is null)
+            return [];
+
+        return dict
+            .Select(kvp => new FoglioTracciatoResult(
+                kvp.Key,
+                (kvp.Value?.Colonne ?? [])
+                    .Select((nomeCol, idxCol) => new ColonnaTracciatoResult(nomeCol, idxCol + 1))
+                    .ToList()
+            ))
+            .ToList();
+    }
+
+    private sealed record FoglioRaw(List<string>? Colonne);
+
+    public async Task<int> AggiornaTracciatoAsync(int idLog)
+    {
+        var log = await _dbContext.LogMfs
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.IdLog == idLog);
+
+        if (log is null)
+            throw new InvalidOperationException($"Log {idLog} non trovato.");
+
+        var fogliTrovati = MappaTracciatoTrovato(log.TracciatoJson);
+
+        if (!fogliTrovati.Any())
+            throw new InvalidOperationException("Tracciato non presente nel log.");
+
+        var fogliDb = await _dbContext.FogliPacchettiMfs
+            .Include(f => f.Colonne)
+            .Where(f => f.IdPacchetto == log.IdPacchetto)
+            .ToListAsync();
+
+        foreach (var foglioTrovato in fogliTrovati)
+        {
+            var foglioDb = fogliDb.FirstOrDefault(f =>
+                string.Equals(
+                    f.NomeFoglio,
+                    foglioTrovato.NomeFoglio,
+                    StringComparison.OrdinalIgnoreCase));
+
+            if (foglioDb == null)
+            {
+                foglioDb = new FoglioPacchettoMfs
+                {
+                    IdPacchetto = log.IdPacchetto,
+                    NomeFoglio = foglioTrovato.NomeFoglio,
+                    RigaHeader = 1,
+                    IsChanged = false
+                };
+
+                _dbContext.FogliPacchettiMfs.Add(foglioDb);
+                fogliDb.Add(foglioDb);
+            }
+
+            foreach (var colonnaTrovata in foglioTrovato.Colonne)
+            {
+                var colonnaDb = foglioDb.Colonne
+                    .FirstOrDefault(c => c.Ordine == colonnaTrovata.Ordine);
+
+                if (colonnaDb == null)
+                {
+                    foglioDb.Colonne.Add(new ColonnaPacchettoMfs
+                    {
+                        Ordine = colonnaTrovata.Ordine,
+                        Source = colonnaTrovata.Nome,
+                        IsChanged = false
+                    });
+
+                    continue;
+                }
+
+                if (!string.Equals(
+                        colonnaDb.Source,
+                        colonnaTrovata.Nome,
+                        StringComparison.Ordinal))
+                {
+                    colonnaDb.IsChanged = true;
+                    colonnaDb.SourceChange = colonnaTrovata.Nome;
+                }
+            }
+        }
+
+        return await _dbContext.SaveChangesAsync();
     }
 }

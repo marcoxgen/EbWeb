@@ -11,6 +11,10 @@ else
     <table class="table table-sm">
         <thead>
             <tr>
+                @if (ViewBag.DaIndex)
+                {
+                    <th>Descrizione</th>
+                }
                 <th>Nota</th>
                 <th class="text-center">Stato</th>
                 <th class="text-center">Attiva</th>
@@ -23,6 +27,10 @@ else
             @foreach (var item in Model)
             {
                 <tr>
+                    @if (ViewBag.DaIndex)
+                    {
+                        <td>@item.Descrizione</td>
+                    }
                     <td>@item.Nota</td>
                     <td class="text-center">
                         @if (item.Risolta == true)

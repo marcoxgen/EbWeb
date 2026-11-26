@@ -1,0 +1,45 @@
+﻿@model SocioViewModel
+
+<div class="draggable-item rounded-3 p-2 shadow-sm d-flex justify-content-between align-items-center w-100 small
+    @(Model.MostraPrincipale && Model.Principale
+        ? "bg-primary text-white border border-primary" : "bg-white border")" data-nag="@Model.NAG" data-id-destinatario="@Model.IdDestinatario">
+
+    <div class="d-flex align-items-center gap-2">
+        <span class="badge @(Model.MostraPrincipale && Model.Principale ? "bg-white text-primary" : "bg-primary-subtle text-primary") fw-bold px-2 py-1 rounded">
+            @Model.NAG
+        </span>
+
+        <div class="d-flex flex-column">
+            <span class="fw-semibold">
+                @Model.Intestazione
+            </span>
+
+            <div class="text-body-secondary small">
+                Ammesso il @Model.Data_Ammissione.Value.ToString("dd/MM/yyyy")
+            </div>
+        </div>
+
+        <span class="badge bg-white border border-primary text-primary me-2"
+              style="cursor:pointer;"
+              data-bs-toggle="modal"
+              data-bs-target="#forzatureModal"
+              data-nag="@Model.NAG">
+
+            @foreach (var forzatura in Model.Forzature)
+            {
+                <i class="fa-solid @forzatura.Icona @(forzatura.Attiva ? "text-dark" : "text-secondary opacity-50")"
+                   data-id="@forzatura.IdTipoForzatura"
+                   title="@forzatura.DesTipoForzatura"></i>
+            }
+        </span>
+
+        @if (!string.IsNullOrEmpty(Model.IconaPiazza))
+        {
+            <i class="fa-solid @Model.IconaPiazza @Model.ColorePiazza opacity-75 ms-1 me-3"
+               title="@Model.Piazza_Des"></i>
+        }
+    </div>
+
+    <i class="fas fa-grip-vertical drag-handle @(Model.MostraPrincipale && Model.Principale ? "text-white" : "text-muted") fs-6"
+       style="cursor: grab;"></i>
+</div>

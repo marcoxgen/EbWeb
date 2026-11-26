@@ -13,6 +13,11 @@ public class ControlliDWHDbContext : DbContext
     public virtual DbSet<Source> Sources { get; set; }
     public virtual DbSet<Azione> Azioni { get; set; }
     public virtual DbSet<ColonnaEccezione> ColonneEccezioni  { get; set; }
+    public virtual DbSet<LogMfs> LogMfs { get; set; }
+    public virtual DbSet<PacchettoMfs> PacchettiMfs { get; set; }
+    public virtual DbSet<FoglioPacchettoMfs> FogliPacchettiMfs { get; set; }
+    public virtual DbSet<ColonnaPacchettoMfs> ColonnePacchettiMfs { get; set; }
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -33,6 +38,39 @@ public class ControlliDWHDbContext : DbContext
         {
             entity.ToTable("ColonneEccezioni", schema: "Thanos");
             entity.HasNoKey();
+        });
+
+        modelBuilder.Entity<LogMfs>(entity =>
+        {
+            entity.ToTable("Log_MFS", schema: "Controlli");
+            entity.HasKey(e => e.IdLog);
+            entity.HasOne(e => e.Pacchetto)
+                .WithMany(p => p.LogMfs)
+                .HasForeignKey(e => e.IdPacchetto);
+        });
+
+        modelBuilder.Entity<PacchettoMfs>(entity =>
+        {
+            entity.ToTable("Pacchetti_MFS", schema: "Controlli");
+            entity.HasKey(e => e.IdPacchetto);
+        });
+
+        modelBuilder.Entity<FoglioPacchettoMfs>(entity =>
+        {
+            entity.ToTable("Fogli_Pacchetti_MFS", schema: "Controlli");
+            entity.HasKey(e => e.IdFoglio);
+            entity.HasOne(e => e.Pacchetto)
+                .WithMany(p => p.Fogli)
+                .HasForeignKey(e => e.IdPacchetto);
+        });
+
+        modelBuilder.Entity<ColonnaPacchettoMfs>(entity =>
+        {
+            entity.ToTable("Colonne_Pacchetti_MFS", schema: "Controlli");
+            entity.HasKey(e => e.IdColonna);
+            entity.HasOne(e => e.Foglio)
+                .WithMany(f => f.Colonne)
+                .HasForeignKey(e => e.IdFoglio);
         });
     }
 }

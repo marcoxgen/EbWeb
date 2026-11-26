@@ -11,7 +11,7 @@ namespace EbWeb.Configuration;
 
 public static class AbilitazioniMifidConfig
 {
-    public static IServiceCollection AddAbilitazioniMifid(this IServiceCollection services, IConfiguration configuration, string sectionName = "AbilitazioniMifid", string policyName = "MifidAccess")
+    public static IServiceCollection AddAbilitazioniMifid(this IServiceCollection services, IConfiguration configuration, string sectionName, string policyName)
     {
         services.Configure<AbilitazioniMifidOptions>(sectionName, configuration.GetSection(sectionName));
 

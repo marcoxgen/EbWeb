@@ -1,8 +1,8 @@
 using EbWeb.Customizations.ModelBinders;
-using EbWeb.Models.Options;
+using EbWeb.Models.Revisioni.Options;
 using Microsoft.AspNetCore.Mvc;
 
-namespace EbWeb.Models.InputModels;
+namespace EbWeb.Models.Revisioni.InputModels;
 
 [ModelBinder(BinderType = typeof(RevisioneListInputModelBinder))]
 public class RevisioneListInputModel

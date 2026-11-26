@@ -1,0 +1,157 @@
+﻿@model List<GruppoSociViewModel>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>@ViewData["Title"]</h2>
+
+        <div>
+            <a asp-action="SociDaCollegare"
+               asp-route-fuzzy="false"
+               class="btn btn-primary">
+                Ricerca Esatta
+            </a>
+
+            <a asp-action="SociDaCollegare"
+               asp-route-fuzzy="true"
+               class="btn btn-warning">
+                Affina con Fuzzy
+            </a>
+        </div>
+    </div>
+
+    <div class="alert alert-info">
+        Gruppi trovati: <strong>@Model.Count</strong>
+    </div>
+
+    @foreach (var gruppo in Model)
+    {
+        var collegati = gruppo.Soci.Count(x => x.IdSpedizione.HasValue);
+        var nuovi = gruppo.Soci.Count(x => !x.IdSpedizione.HasValue);
+
+        <div class="card mb-4 shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>@gruppo.ChiaveGruppo</strong>
+                </div>
+
+                <div>
+                    <span class="badge bg-success me-2">
+                        Collegati: @collegati
+                    </span>
+
+                    <span class="badge bg-warning text-dark">
+                        Da collegare: @nuovi
+                    </span>
+                </div>
+            </div>
+
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>NAG</th>
+                                <th>Intestazione</th>
+                                <th>Comune</th>
+                                <th>CAP</th>
+                                <th>Data Ammissione</th>
+                                <th>Spedizione</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @foreach (var socio in gruppo.Soci.OrderBy(x => x.IdSpedizione))
+                            {
+                                <tr class="@(socio.IdSpedizione.HasValue ? "table-success" : "")">
+                                    <td>
+                                        @socio.NAG
+                                    </td>
+
+                                    <td>
+                                        @socio.Intestazione
+                                    </td>
+
+                                    <td>
+                                        @socio.RES_Comune
+                                    </td>
+
+                                    <td>
+                                        @socio.RES_CAP
+                                    </td>
+
+                                    <td>
+                                        @(socio.Data_Ammissione?.ToString("dd/MM/yyyy") ?? "")
+                                    </td>
+
+                                    <td>
+                                        @if (socio.IdSpedizione.HasValue)
+                                        {
+                                            <span class="badge bg-success">
+                                                @socio.IdSpedizione
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">
+                                                Nessuna
+                                            </span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            @if (gruppo.Legami.Any())
+            {
+                <div class="card-footer bg-light">
+                    <h6 class="mb-3">
+                        Legami anagrafici trovati (@gruppo.Legami.Count)
+                    </h6>
+
+                    <ul class="list-unstyled mb-0">
+
+                        @foreach (var legame in gruppo.Legami)
+                        {
+                            var principale = gruppo.Soci
+                                .FirstOrDefault(x => x.NAG == legame.NagPrincipale);
+
+                            var collegato = gruppo.Soci
+                                .FirstOrDefault(x => x.NAG == legame.NagCollegato);
+
+                            <li class="mb-1">
+                                <span class="text-primary fw-bold">
+                                    @principale?.Intestazione
+                                </span>
+
+                                <span class="mx-2">
+                                    @if (legame.Bidirezionale)
+                                    {
+                                        <i class="fa-solid fa-arrows-left-right text-success"
+                                           title="Legame bidirezionale"></i>
+                                    }
+                                    else
+                                    {
+                                        <i class="fa-solid fa-arrow-right text-secondary"
+                                           title="Legame direzionale"></i>
+                                    }
+                                </span>
+
+                                <span class="text-primary fw-bold">
+                                    @collegato?.Intestazione
+                                </span>
+
+                                <span class="badge bg-info text-dark ms-2"
+                                      title="@legame.CollegamentoDes">
+                                    @legame.CollegamentoCod
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            }
+        </div>
+    }
+</div>

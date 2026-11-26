@@ -1,0 +1,648 @@
+﻿@using EbWeb.Models.ControlliUatu.Enums
+
+@model LogMfsListViewModel
+
+<h3 class="mb-3">
+    @ViewData["Title"]
+
+    <button class="btn btn-link text-primary p-0"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#searchCollapse"
+            id="btnSearch"
+            title="Cerca">
+        <i id="searchIcon" class="fa-solid fa-magnifying-glass"></i>
+    </button>
+
+    <button class="btn btn-link text-danger p-0 ms-1"
+            type="button"
+            id="btnDelete"
+            title="Cancella selezionati">
+        <i class="fa-solid fa-trash"></i>
+    </button>
+</h3>
+
+<form method="get" class="mb-0">
+    <table class="table table-hover table-sm align-middle">
+        <colgroup>
+            <col style="width:10px">
+            <col style="width:40px">
+            <col style="width:100px">
+            <col style="width:240px">
+            <col style="width:180px">
+            <col>
+            <col style="width:120px">
+            <col style="width:140px">
+            <col style="width:40px">
+            <col style="width:40px">
+            <col style="width:40px">
+        </colgroup>
+
+        <thead class="table-light small">
+            <tr>
+                <th class="text-center">
+                    <input type="checkbox" id="chkAll" />
+                </th>
+                <th class="text-center">
+                    <a asp-route-orderby="IdLog"
+                       asp-route-ascending="@(Model.Input.OrderBy == "IdLog" ? !Model.Input.Ascending : true)"
+                       asp-route-idPacchetto="@Model.Input.IdPacchetto"
+                       asp-route-cartella="@Model.Input.Cartella"
+                       asp-route-nomeFile="@Model.Input.NomeFile"
+                       asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
+                        Id
+                        @if (Model.Input.OrderBy == "IdLog")
+                        {
+                            <i class="fas fa-caret-@(Model.Input.Ascending ? "up" : "down")"></i>
+                        }
+                    </a>
+                </th>
+                <th class="text-center">
+                    <a asp-route-orderby="DataLog"
+                       asp-route-ascending="@(Model.Input.OrderBy == "DataLog" ? !Model.Input.Ascending : true)"
+                       asp-route-idPacchetto="@Model.Input.IdPacchetto"
+                       asp-route-cartella="@Model.Input.Cartella"
+                       asp-route-nomeFile="@Model.Input.NomeFile"
+                       asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
+                        Data Log
+                        @if (Model.Input.OrderBy == "DataLog")
+                        {
+                            <i class="fas fa-caret-@(Model.Input.Ascending ? "up" : "down")"></i>
+                        }
+                    </a>
+                </th>
+                <th>
+                    <a asp-route-orderby="Pacchetto"
+                       asp-route-ascending="@(Model.Input.OrderBy == "Pacchetto" ? !Model.Input.Ascending : true)"
+                       asp-route-idPacchetto="@Model.Input.IdPacchetto"
+                       asp-route-cartella="@Model.Input.Cartella"
+                       asp-route-nomeFile="@Model.Input.NomeFile"
+                       asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
+                        Pacchetto
+                        @if (Model.Input.OrderBy == "Pacchetto")
+                        {
+                            <i class="fas fa-caret-@(Model.Input.Ascending ? "up" : "down")"></i>
+                        }
+                    </a>
+                </th>
+                <th class="text-primary">
+                    Cartella
+                </th>
+                <th class="text-primary">
+                    Nome File
+                </th>
+                <th class="text-center">
+                    <a asp-route-orderby="DataCreazione"
+                       asp-route-ascending="@(Model.Input.OrderBy == "DataCreazione" ? !Model.Input.Ascending : true)"
+                       asp-route-idPacchetto="@Model.Input.IdPacchetto"
+                       asp-route-cartella="@Model.Input.Cartella"
+                       asp-route-nomeFile="@Model.Input.NomeFile"
+                       asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
+                        Data Creazione
+                        @if (Model.Input.OrderBy == "DataCreazione")
+                        {
+                            <i class="fas fa-caret-@(Model.Input.Ascending ? "up" : "down")"></i>
+                        }
+                    </a>
+                </th>
+                <th class="text-center">
+                    <a asp-route-orderby="DataLavorazione"
+                       asp-route-ascending="@(Model.Input.OrderBy == "DataLavorazione" ? !Model.Input.Ascending : true)"
+                       asp-route-idPacchetto="@Model.Input.IdPacchetto"
+                       asp-route-cartella="@Model.Input.Cartella"
+                       asp-route-nomeFile="@Model.Input.NomeFile"
+                       asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
+                        Data Lavorazione
+                        @if (Model.Input.OrderBy == "DataLavorazione")
+                        {
+                            <i class="fas fa-caret-@(Model.Input.Ascending ? "up" : "down")"></i>
+                        }
+                    </a>
+                </th>
+                <th class="text-primary">
+                    Formato
+                </th>
+                <th class="text-primary">
+                    Tracciato
+                </th>
+                <th></th>
+            </tr>
+
+            <tr class="collapse" id="searchCollapse">
+                <th></th>
+                <th></th>
+                <th></th>
+                <th colspan="2">
+                    <select asp-for="Input.IdPacchetto"
+                            id="select-pacchetti"
+                            name="idPacchetto">
+                    </select>
+                </th>
+                <th>
+                    <input type="search"
+                            class="form-control form-control-sm"
+                            asp-for="Input.NomeFile"
+                            name="nomeFile"
+                            placeholder="Nome File">
+                </th>
+                <th></th>
+                <th class="text-center">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <input type="radio"
+                               class="btn-check"
+                               name="statoLavorazione"
+                               id="tutti"
+                               value="@nameof(StatoLavorazione.Tutti)"
+                               checked="@(Model.Input.StatoLavorazione == StatoLavorazione.Tutti)" />
+                        <label class="btn btn-outline-secondary"
+                               for="tutti"
+                               title="Tutti">
+                            <i class="fa-solid fa-layer-group"></i>
+                        </label>
+
+                        <input type="radio"
+                               class="btn-check"
+                               name="statoLavorazione"
+                               id="lavorati"
+                               value="@nameof(StatoLavorazione.Lavorati)"
+                               checked="@(Model.Input.StatoLavorazione == StatoLavorazione.Lavorati)" />
+                        <label class="btn btn-outline-secondary"
+                               for="lavorati"
+                               title="Lavorati">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </label>
+                        <input type="radio"
+                               class="btn-check"
+                               name="statoLavorazione"
+                               id="nonLavorati"
+                               value="@nameof(StatoLavorazione.NonLavorati)"
+                               checked="@(Model.Input.StatoLavorazione == StatoLavorazione.NonLavorati)" />
+
+                        <label class="btn btn-outline-secondary"
+                               for="nonLavorati"
+                               title="Da lavorare">
+                            <i class="fa-solid fa-hourglass-half"></i>
+                        </label>
+
+                    </div>
+                </th>
+                <th></th>
+                <th></th>   
+                <th>
+                    <button type="submit"
+                            class="btn btn-outline-primary btn-sm" title="Filtra">
+                        <i class="fas fa-filter"></i>
+                    </button>
+                </th>
+            </tr>
+        </thead>
+
+        <tbody class="small">
+            @if (!Model.LogMfs.Results.Any())
+            {
+                <tr>
+                    <td colspan="11" class="text-center py-3">
+                        Nessun record trovato
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var item in Model.LogMfs.Results)
+                {
+                    <tr>
+                        <td class="text-center">
+                            <input type="checkbox" class="chkRow" value="@item.IdLog" />
+                        </td>
+
+                        <td class="text-center">
+                            @item.IdLog
+                        </td>
+
+                        <td class="text-center lh-1">
+                            @item.DataLog.ToString("dd/MM/yyyy")<br />
+
+                            <span class="text-muted small">
+                                @item.DataLog.ToString("HH:mm:ss")
+                            </span>
+
+                            @if (item.DataLavorazione == null)
+                            {
+                                var elapsed = DateTime.Now - item.DataLog;
+
+                                if (elapsed.TotalHours >= 1)
+                                {
+                                    <span class="badge bg-danger ms-1"
+                                          title="Tempo trascorso senza lavorazione">
+                                        @($"{(int)elapsed.TotalHours}h")
+                                    </span>
+                                }
+                            }
+                        </td>
+
+                        <td title="IdPacchetto: @item.IdPacchetto">
+                            @item.Pacchetto
+                        </td>
+
+                        <td >
+                            @item.Cartella
+                        </td>
+
+                        <td class="word-break-anywhere">
+                            @item.NomeFile
+                        </td>
+
+                        <td class="text-center lh-1">
+                            @item.DataCreazione?.ToString("dd/MM/yyyy")<br />
+                            <span class="text-muted small">
+                                @item.DataCreazione?.ToString("HH:mm:ss")
+                            </span>
+                        </td>
+
+                        <td class="text-center">
+                            @(item.DataLavorazione?.ToString("dd/MM/yyyy") ?? "-")
+                        </td>
+
+                        <td class="text-center">
+                            <span class="badge @item.TipoFileBadge fw-normal">
+                                @item.TipoFile.ToUpper()
+                            </span>
+                        </td>
+
+                        <td class="text-center">
+                            <button type="button"
+                                    class="btn btn-link p-0 border-0"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#erroreModal"
+                                    data-messaggio="@item.MessaggioErrore"
+                                    title="Dettaglio validazione">
+
+                                @if (item.TracciatoValido.HasValue)
+                                {
+                                    <i class="fas @(item.TracciatoValido.Value ? "fa-circle-check text-success" : "fa-circle-xmark text-danger")"></i>
+                                }
+                                else
+                                {
+                                    <i class="fas fa-circle-question text-warning"></i>
+                                }
+                            </button>
+                        </td>
+
+                        <td class="text-center">
+                            <div class="dropdown">
+                                <button class="btn btn-light btn-sm rounded-pill border"
+                                        type="button"
+                                        data-bs-toggle="dropdown"
+                                        data-bs-auto-close="outside"
+                                        aria-expanded="false">
+                                    <i class="fas fa-ellipsis-h text-secondary"></i>
+                                </button>
+
+                                <div class="dropdown-menu dropdown-menu-end shadow-sm">
+                                    <button type="button"
+                                            class="dropdown-item py-2 js-confronta-tracciati"
+                                            data-id-log="@item.IdLog"
+                                            data-id-pacchetto="@item.IdPacchetto">
+                                        <i class="fas fa-table-columns text-primary me-2 small"></i>
+                                        Confronta tracciati
+                                    </button>
+
+                                    <div class="dropdown-divider my-1"></div>
+
+                                    <button type="button"
+                                            class="dropdown-item py-2 js-set-lavorato"
+                                            data-id-log="@item.IdLog"
+                                            disabled="@(item.DataLavorazione != null)">
+                                        <i class="fas fa-check text-success me-2 small"></i>
+                                        Lavorato
+                                    </button>
+
+                                    <div class="dropdown-item py-2 d-flex align-items-center justify-content-between">
+                                        <button type="button"
+                                                class="btn btn-link dropdown-item text-danger text-decoration-none p-0 m-0 text-start js-delete-log"
+                                                data-id-log="@item.IdLog"
+                                                disabled>
+                                            <i class="fas fa-trash me-2 small"></i>
+                                            Cancella Log
+                                        </button>
+
+                                        <i class="fas fa-lock text-warning js-toggle-lock ms-3"
+                                           role="button">
+                                        </i>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</form>
+
+@{
+    int totalPages = (int)Math.Ceiling(Model.LogMfs.TotalCount / (decimal)Model.Input.Limit);
+    int currentPage = Model.Input.Page;
+}
+
+@if (totalPages > 1)
+{
+    <nav aria-label="Paginazione">
+        <ul class="pagination d-flex justify-content-center mt-3">
+
+            @if (currentPage > 1)
+            {
+                <li class="page-item">
+                    <a class="page-link"
+                        asp-route-page="@(currentPage - 1)"
+                        asp-route-orderby="@Model.Input.OrderBy"
+                        asp-route-ascending="@Model.Input.Ascending"
+                        asp-route-idPacchetto="@Model.Input.IdPacchetto"
+                        asp-route-cartella="@Model.Input.Cartella"
+                        asp-route-nomeFile="@Model.Input.NomeFile"
+                        asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
+                        <i class="fas fa-angle-left"></i>
+                    </a>
+                </li>
+            }
+
+            @for (int p = Math.Max(1, currentPage - 4); p <= Math.Min(totalPages, currentPage + 4); p++)
+            {
+                <li class="page-item @(p == currentPage ? "active" : "")">
+                    <a class="page-link"
+                        asp-route-page="@p"
+                        asp-route-orderby="@Model.Input.OrderBy"
+                        asp-route-ascending="@Model.Input.Ascending"
+                        asp-route-idPacchetto="@Model.Input.IdPacchetto"
+                        asp-route-cartella="@Model.Input.Cartella"
+                        asp-route-nomeFile="@Model.Input.NomeFile"
+                        asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
+                        @p
+                    </a>
+                </li>
+            }
+
+            @if (currentPage < totalPages)
+            {
+                <li class="page-item">
+                    <a class="page-link"
+                        asp-route-page="@(currentPage + 1)"
+                        asp-route-orderby="@Model.Input.OrderBy"
+                        asp-route-ascending="@Model.Input.Ascending"
+                        asp-route-idPacchetto="@Model.Input.IdPacchetto"
+                        asp-route-cartella="@Model.Input.Cartella"
+                        asp-route-nomeFile="@Model.Input.NomeFile"
+                        asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
+                        <i class="fas fa-angle-right"></i>
+                    </a>
+                </li>
+            }
+
+        </ul>
+    </nav>
+}
+
+<div class="modal fade" id="erroreModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Dettaglio validazione</h5>
+                <button type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal">
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <pre id="messaggioErroreModal"
+                     class="mb-0 text-wrap"
+                     style="white-space: pre-wrap;"></pre>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="offcanvas offcanvas-end offcanvas-size-lg" tabindex="-1" id="confrontoTracciatiOffcanvas" style="--bs-offcanvas-width: 720px;">
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title">Confronto tracciati</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
+    </div>
+
+    <div class="offcanvas-body">
+        <div id="confrontoTracciatiBody"></div>
+        <div class="text-center mt-4 pt-2">
+            <button type="button" id="btnAggiornaTracciato" class="btn btn-outline-success"> <i class="fas fa-database me-2"></i>
+                Aggiorna tracciato
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts
+{
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            const selectedValue = '@Model.Input.IdPacchetto';
+
+            new TomSelect("#select-pacchetti", {
+                plugins: ['clear_button'],
+                valueField: 'value',
+                labelField: 'text',
+                searchField: 'text',
+                preload: true,
+                placeholder: 'Seleziona pacchetto',
+                highlight: true,
+                maxOptions: 500,
+                lockOptgroupOrder: true,
+                sortField: [
+                    { field: 'text', direction: 'asc' },
+                    { field: '$order' }
+                ],
+                load: function(query, callback) {
+                    fetch('@Url.Action("GetPacchetti", "ControlliUatu")')
+                        .then(response => response.json())
+                        .then(json => {
+                            callback(json);
+
+                            if (selectedValue) {
+                                this.setValue(selectedValue);
+                            }
+                        })
+                        .catch(() => callback());
+                }
+            });
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const collapse = document.getElementById('searchCollapse');
+            const icon = document.getElementById('searchIcon');
+            const btnSearch = document.getElementById('btnSearch');
+
+            collapse.addEventListener('show.bs.collapse', function() {
+                icon.classList.remove('fa-magnifying-glass');
+                icon.classList.add('fa-xmark');
+
+                btnSearch.title = 'Nascondi';
+            });
+
+            collapse.addEventListener('hide.bs.collapse', function() {
+                icon.classList.remove('fa-xmark');
+                icon.classList.add('fa-magnifying-glass');
+
+                btnSearch.title = 'Cerca';
+            });
+        });
+
+        $('#chkAll').on('change', function() {
+            $('.chkRow').prop('checked', this.checked);
+        });
+
+        $(document).on('change', '.chkRow', function() {
+            $('#chkAll').prop(
+                'checked',
+                $('.chkRow:checked').length === $('.chkRow').length
+            );
+        });
+
+        document.addEventListener('click', (e) => {
+            const lockIcon = e.target.closest('.js-toggle-lock');
+
+            if (lockIcon) {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const deleteBtn = lockIcon.closest('.dropdown-menu').querySelector('.js-delete-log');
+                const isLocked = lockIcon.classList.contains('fa-lock');
+
+                lockIcon.classList.toggle('fa-lock', !isLocked);
+                lockIcon.classList.toggle('fa-lock-open', isLocked);
+                lockIcon.classList.toggle('text-warning', !isLocked);
+                lockIcon.classList.toggle('text-success', isLocked);
+
+                isLocked ? deleteBtn.removeAttribute('disabled') : deleteBtn.setAttribute('disabled', 'disabled');
+                return;
+            }
+
+            const actionBtn = e.target.closest('.js-set-lavorato, .js-delete-log');
+            if (actionBtn) {
+                if (actionBtn.hasAttribute('disabled')) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                } else {
+                    const dropdownEl = actionBtn.closest('.dropdown');
+                    const toggleBtn = dropdownEl?.querySelector('[data-bs-toggle="dropdown"]');
+                    if (toggleBtn) {
+                        const dropdownInstance = bootstrap.Dropdown.getInstance(toggleBtn) || new bootstrap.Dropdown(toggleBtn);
+                        dropdownInstance.hide();
+                    }
+                }
+            }
+        });
+
+        document.addEventListener('hidden.bs.dropdown', (e) => {
+            const dropdown = e.target.closest('.dropdown');
+            if (!dropdown) return;
+
+            const lockIcon = dropdown.querySelector('.js-toggle-lock');
+            const deleteBtn = dropdown.querySelector('.js-delete-log');
+
+            if (lockIcon && deleteBtn) {
+                lockIcon.className = "fas fa-lock text-warning js-toggle-lock ms-3";
+                deleteBtn.setAttribute('disabled', 'disabled');
+            }
+        });
+
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('.js-set-lavorato');
+            if (!btn) return;
+
+            $.post('@Url.Action("SetLavorato")', {
+                idLog: btn.dataset.idLog
+            })
+                .done(() => btn.closest('tr').remove())
+                .fail(() => toastr.error('Errore durante l\'aggiornamento.'));
+        });
+
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('.js-delete-log');
+            if (!btn) return;
+
+            $.post('@Url.Action("DeleteLog")', {
+                idLog: btn.dataset.idLog
+            })
+                .done(() => btn.closest('tr').remove())
+                .fail(() => toastr.error('Errore durante la cancellazione.'));
+        });
+
+        document.getElementById('btnDelete').addEventListener('click', () => {
+            const idLog = Array.from(document.querySelectorAll('.chkRow:checked'))
+                .map(x => parseInt(x.value));
+
+            if (idLog.length === 0) {toastr.warning('Seleziona almeno un record.');
+                return;
+            }
+
+                if (!confirm(`Confermi la cancellazione di ${idLog.length} record?`))
+                    return;
+
+            $.post('@Url.Action("DeleteLogMassivo")', {
+                idLog: idLog
+            })
+                .done(() => location.reload())
+                .fail(() => toastr.error('Errore durante la cancellazione.'));
+        });
+
+        document.getElementById('erroreModal')
+            .addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const messaggio = button.getAttribute('data-messaggio');
+
+            document.getElementById('messaggioErroreModal').textContent =
+            messaggio || 'Nessun dettaglio disponibile';
+            });
+
+        $(document).on('click', '.js-confronta-tracciati', function() {
+            const idLog = $(this).data('idLog');
+
+            $('#confrontoTracciatiOffcanvas')
+                .data('idLog', idLog);
+
+            const $body = $('#confrontoTracciatiBody')
+                .html('<div class="text-center py-4"><i class="fas fa-spinner fa-spin"></i></div>');
+
+            bootstrap.Offcanvas
+                .getOrCreateInstance('#confrontoTracciatiOffcanvas')
+                .show();
+
+            $.get('@Url.Action("ConfrontaTracciati", "ControlliUatu")',
+                { idLog })
+                .done(html => $body.html(html))
+                .fail(() => $body.html('<div class="alert alert-danger mb-0">Errore caricamento confronto.</div>'));
+        });
+
+        $(document).on('click', '#btnAggiornaTracciato', function () {
+            const $offcanvas = $('#confrontoTracciatiOffcanvas');
+
+            $.post('@Url.Action("AggiornaTracciato", "ControlliUatu")', {
+                idLog: $offcanvas.data('idLog')
+            })
+            .done(function (modifiche) {
+                if (modifiche > 0) {
+                    toastr.success('Tracciato aggiornato');
+
+                    bootstrap.Offcanvas
+                        .getInstance(
+                            document.getElementById('confrontoTracciatiOffcanvas')
+                        )
+                        ?.hide();
+                }
+                else {
+                    toastr.info('Nessuna modifica rilevata');
+                }
+            })
+            .fail(function () {
+                toastr.error('Errore durante l\'aggiornamento');
+            });
+        });
+    </script>
+}

@@ -1,0 +1,68 @@
+﻿@using EbWeb.Models.IndirizzarioNeb.Enums
+
+@model ForzatureListInputModel
+
+<form id="formForzature">
+    <input type="hidden" name="Nag" value="@Model.Nag" />
+
+    @for (int i = 0; i < Model.Forzature.Count; i++)
+    {
+        var f = Model.Forzature[i];
+
+        <input type="hidden" name="Forzature[@i].IdTipoForzatura" value="@f.IdTipoForzatura" />
+
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body">
+                <div class="form-check form-switch">
+                    <input class="form-check-input chk-forzatura"
+                           type="checkbox"
+                           asp-for="@Model.Forzature[i].Attiva"
+                           id="forzatura_@f.IdTipoForzatura"
+                           data-id="@f.IdTipoForzatura" />
+
+                    <label class="form-check-label fw-semibold fs-6"
+                           for="forzatura_@f.IdTipoForzatura">
+                        @f.DesTipoForzatura
+                    </label>
+                </div>
+
+                <div class="mt-4 @(f.Attiva ? "" : "d-none")"
+                     id="details_@f.IdTipoForzatura">
+
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small">Note</label>
+                        <textarea class="form-control"
+                                  name="Forzature[@i].Note"
+                                  rows="3"
+                                  placeholder="Inserisci eventuali note...">@f.Note</textarea>
+                    </div>
+
+                    @if (f.IdTipoForzatura == TipoForzaturaEnum.ForzaIndirizzo)
+                    {
+                        <div class="border rounded-3 p-3 bg-light">
+                            <div class="fw-semibold mb-3">Indirizzo alternativo</div>
+                            <div class="row g-3">
+                                <div class="col-12">
+                                    <label class="form-label small text-secondary">Indirizzo</label>
+                                    <input type="text" class="form-control" name="Forzature[@i].Indirizzo" value="@f.Indirizzo" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small text-secondary">CAP</label>
+                                    <input type="text" class="form-control" name="Forzature[@i].CAP" value="@f.CAP" />
+                                </div>
+                                <div class="col-md-7">
+                                    <label class="form-label small text-secondary">Comune</label>
+                                    <input type="text" class="form-control" name="Forzature[@i].Comune" value="@f.Comune" />
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small text-secondary">Prov.</label>
+                                    <input type="text" class="form-control" name="Forzature[@i].Prov" value="@f.Prov" />
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</form>

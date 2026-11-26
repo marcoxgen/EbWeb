@@ -1,7 +1,6 @@
 using EbWeb.Models.AbilitazioniIvass.InputModels;
 using EbWeb.Models.AbilitazioniIvass.Services.Application;
 using EbWeb.Models.AbilitazioniIvass.ViewModels;
-using EbWeb.Models.AlimentazioneBudget.InputModels;
 using EbWeb.Models.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

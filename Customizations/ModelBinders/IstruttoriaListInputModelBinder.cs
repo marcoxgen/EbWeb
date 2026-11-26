@@ -23,8 +23,8 @@ public class IstruttoriaListInputModelBinder : IModelBinder
         bool ascending = Convert.ToBoolean(bindingContext.ValueProvider.GetValue("Ascending").FirstValue);
 
         //Creo l'istanza del IstruttoriaListInputModel
-            IstruttorieOptions options = istruttorieOptions.CurrentValue;
-            var inputModel = new IstruttoriaListInputModel(nag, cluster_pratica, istruttore, page, orderBy, ascending, options.PerPage, options.Order);
+        IstruttorieOptions options = istruttorieOptions.CurrentValue;
+        var inputModel = new IstruttoriaListInputModel(nag, cluster_pratica, istruttore, page, orderBy, ascending, options.PerPage, options.Order);
 
         //Imposto il risultato per notificare che la creazione è avvenuta con successo
         bindingContext.Result = ModelBindingResult.Success(inputModel);

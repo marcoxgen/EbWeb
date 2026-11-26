@@ -14,13 +14,14 @@ public class SchedeBudgetController : Controller
     }
 
     [HttpGet("api/pdf/generate")]
-    public async Task<IActionResult> GeneratePdfFromPowerBi([FromQuery] SchedaBudgetListInputModel input)
+    public async Task<IActionResult> GeneratePdfFromPowerBi(SchedaBudgetListInputModel input)
     {
-        var schedeBudget = await schedaBudgetService.GetSchedeBudgetAsync(input);
-        byte[] pdfBytes = PdfUtils.GeneraTabellaBudgetPdf(schedeBudget.Results);
+        var pdfBytes = await schedaBudgetService.CreatePdfAsync(input);
 
-        string nomeFile = $"Budget_{input.EtichettaSelezionata?.Replace("/", "-") ?? "Generico"}.pdf";
-        return File(pdfBytes, "application/pdf", nomeFile);
+        return File(
+            pdfBytes,
+            "application/pdf",
+            $"Budget_{input.EtichettaSelezionata?.Replace("/", "-")}.pdf");
     }
 
     public async Task<IActionResult> Index(SchedaBudgetListInputModel input)
@@ -40,14 +41,12 @@ public class SchedeBudgetController : Controller
 
     public async Task<IActionResult> CreatePdf(SchedaBudgetListInputModel input)
     {
-        await PrepareInputModel(input);
+        var pdfBytes = await schedaBudgetService.CreatePdfAsync(input);
 
-        var schedeBudget = await schedaBudgetService.GetSchedeBudgetAsync(input);
-
-        byte[] pdfBytes = PdfUtils.GeneraTabellaBudgetPdf(schedeBudget.Results);
-
-        string nomeFile = $"Budget_{input.EtichettaSelezionata?.Replace("/", "-")}.pdf";
-        return File(pdfBytes, "application/pdf", nomeFile);
+        return File(
+            pdfBytes,
+            "application/pdf",
+            $"Budget_{input.EtichettaSelezionata?.Replace("/", "-")}.pdf");
     }
 
     private async Task<List<string>> PrepareInputModel(SchedaBudgetListInputModel input)

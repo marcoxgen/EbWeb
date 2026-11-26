@@ -1,0 +1,15 @@
+﻿@model List<SocioViewModel>
+
+@if (!Model.Any())
+{
+    <div class="text-muted small text-center py-3">
+        Nessun risultato trovato
+    </div>
+}
+else
+{
+    @foreach (var socio in Model)
+    {
+        @await Html.PartialAsync("_SocioCard", socio)
+    }
+}

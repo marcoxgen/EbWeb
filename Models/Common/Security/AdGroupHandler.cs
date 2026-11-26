@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using EbWeb.Models.Common.Options;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using System.Security.Principal;
-using EbWeb.Models.Common.Options;
 
 namespace EbWeb.Models.Common.Security;
 
@@ -46,13 +46,10 @@ public class AdGroupHandler<TOptions> : AuthorizationHandler<AdGroupRequirement>
         {
             var winPrincipal = new WindowsPrincipal(winIdentity);
 
-            foreach (var rawGroup in allowedGroups)
+            if (allowedGroups.Any(g =>
+                    winPrincipal.IsInRole(g.Trim())))
             {
-                if (winPrincipal.IsInRole(rawGroup.Trim()))
-                {
-                    context.Succeed(requirement);
-                    return Task.CompletedTask;
-                }
+                context.Succeed(requirement);
             }
         }
 

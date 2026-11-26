@@ -1,4 +1,4 @@
-﻿namespace EbWeb.Models.Results;
+﻿namespace EbWeb.Models.Revisioni.Results;
 
 public class CreatePdfResult
 {

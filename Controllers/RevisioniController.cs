@@ -1,10 +1,12 @@
-using EbWeb.Models.InputModels;
-using EbWeb.Models.Services.Application;
-using EbWeb.Models.ViewModels;
+using EbWeb.Models.Revisioni.InputModels;
+using EbWeb.Models.Revisioni.Services.Application;
+using EbWeb.Models.Revisioni.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace EbWeb.Controllers;
 
+[Authorize(Policy = "RevisioniAccess")]
 public class RevisioniController : Controller
 {
     private readonly IRevisioneService revisioneService;

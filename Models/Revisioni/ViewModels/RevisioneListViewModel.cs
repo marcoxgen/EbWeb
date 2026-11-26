@@ -1,6 +1,6 @@
-using EbWeb.Models.InputModels;
+using EbWeb.Models.Revisioni.InputModels;
 
-namespace EbWeb.Models.ViewModels;
+namespace EbWeb.Models.Revisioni.ViewModels;
 
 public class RevisioneListViewModel
 {

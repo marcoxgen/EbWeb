@@ -1,8 +1,8 @@
-using EbWeb.Models.InputModels;
-using EbWeb.Models.Results;
-using EbWeb.Models.ViewModels;
+using EbWeb.Models.Revisioni.InputModels;
+using EbWeb.Models.Revisioni.Results;
+using EbWeb.Models.Revisioni.ViewModels;
 
-namespace EbWeb.Models.Services.Application;
+namespace EbWeb.Models.Revisioni.Services.Application;
 
 public interface IRevisioneService
 {

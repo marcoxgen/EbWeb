@@ -11,7 +11,7 @@ namespace EbWeb.Configuration;
 
 public static class AbilitazioniIvassConfig
 {
-    public static IServiceCollection AddAbilitazioniIvass(this IServiceCollection services, IConfiguration configuration, string sectionName = "AbilitazioniIvass", string policyName = "IvassAccess")
+    public static IServiceCollection AddAbilitazioniIvass(this IServiceCollection services, IConfiguration configuration, string sectionName, string policyName)
     {
         services.Configure<AbilitazioniIvassOptions>(sectionName, configuration.GetSection(sectionName));
 
