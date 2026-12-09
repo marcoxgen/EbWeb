@@ -5,7 +5,6 @@ using EbWeb.Models.AlimentazioneBudget.ViewModels;
 using EbWeb.Models.Common.Services.Application;
 using Microsoft.EntityFrameworkCore;
 using System.Data;
-using System.Diagnostics;
 
 namespace EbWeb.Models.AlimentazioneBudget.Services.Application;
 
@@ -24,7 +23,8 @@ public class EFCoreAlimentazioneBudgetService : IAlimentazioneBudgetService
 
     public async Task<ListViewModel<PubblicazioneBudgetViewModel>> GetPubblicazioniBudgetAsync(PubblicazioneBudgetListInputModel model)
     {
-        var results = await (from p in _dbContext.Pubblicazioni
+        var baseQuery =
+            from p in _dbContext.Pubblicazioni
             join t in _dbContext.TipiPubblicazione
                 on p.Tipo_Pubblicazione_Cod equals t.Tipo_Pubblicazione_Cod
             select new PubblicazioneBudgetViewModel
@@ -36,27 +36,66 @@ public class EFCoreAlimentazioneBudgetService : IAlimentazioneBudgetService
                 FlagStato = p.Flag_Stato,
                 DataUltimaLavorazione = p.Data_Ultima_Lavorazione,
                 Note = p.Note
-            })
+            };
+
+        if (model.Anno.HasValue)
+        {
+            var dataInizio = new DateOnly(model.Anno.Value, 1, 1);
+            var dataFine = dataInizio.AddYears(1);
+
+            baseQuery = baseQuery.Where(x =>
+                x.DataRiferimento >= dataInizio && x.DataRiferimento < dataFine);
+        }
+
+        baseQuery = (model.OrderBy, model.Ascending) switch
+        {
+            ("DataRiferimento", true) => baseQuery.OrderBy(x => x.DataRiferimento),
+            ("DataRiferimento", false) => baseQuery.OrderByDescending(x => x.DataRiferimento),
+            ("DataUltimaLavorazione", true) => baseQuery.OrderBy(x => x.DataUltimaLavorazione),
+            ("DataUltimaLavorazione", false) => baseQuery.OrderByDescending(x => x.DataUltimaLavorazione),
+            _ => baseQuery.OrderByDescending(x => x.DataRiferimento)
+        };
+
+        IQueryable<PubblicazioneBudgetViewModel> queryLinq =
+            baseQuery.AsNoTracking();
+
+        List<PubblicazioneBudgetViewModel> results = await queryLinq
+            .Skip(model.Offset)
+            .Take(model.Limit)
             .ToListAsync();
+
+        int totalCount = await queryLinq.CountAsync();
 
         return new ListViewModel<PubblicazioneBudgetViewModel>
         {
             Results = results,
-            TotalCount = results.Count
+            TotalCount = totalCount
         };
+    }
+
+    public async Task<List<int>> GetAnniPubblicazioniAsync()
+    {
+        return await _dbContext.Pubblicazioni
+            .AsNoTracking()
+            .Select(p => p.Data_Riferimento.Year)
+            .Distinct()
+            .OrderByDescending(anno => anno)
+            .ToListAsync();
     }
 
     public async Task<AzionePubblicazioneListViewModel> GetAzioniPubblicazioneIdAsync(int idPubblicazione)
     {
-        var pubblicazione = await (from p in _dbContext.Pubblicazioni
+        var pubblicazione = await (
+            from p in _dbContext.Pubblicazioni
             join tp in _dbContext.TipiPubblicazione
-            on p.Tipo_Pubblicazione_Cod equals tp.Tipo_Pubblicazione_Cod
+                on p.Tipo_Pubblicazione_Cod equals tp.Tipo_Pubblicazione_Cod
             where p.Id_Pubblicazione == idPubblicazione
             select new { p, tp })
             .AsNoTracking()
             .FirstOrDefaultAsync();
 
         var azioni = await _dbContext.AzioniPubblicazione
+            .AsNoTracking()
             .Where(a => a.Id_Pubblicazione == idPubblicazione)
             .OrderBy(a => a.Ordine)
             .ToListAsync();
@@ -67,10 +106,13 @@ public class EFCoreAlimentazioneBudgetService : IAlimentazioneBudgetService
             TipoPubblicazioneCod = pubblicazione.p.Tipo_Pubblicazione_Cod,
             TipoPubblicazioneDes = pubblicazione.tp.Tipo_Pubblicazione_Des,
             DataRiferimento = pubblicazione.p.Data_Riferimento,
+
             Azioni = new ListViewModel<AzionePubblicazioneViewModel>
             {
                 TotalCount = azioni.Count,
-                Results = azioni.Select(e => AzionePubblicazioneViewModel.FromEntity(e)).ToList()
+                Results = azioni
+                    .Select(a => AzionePubblicazioneViewModel.FromEntity(a))
+                    .ToList()
             }
         };
     }
@@ -90,7 +132,8 @@ public class EFCoreAlimentazioneBudgetService : IAlimentazioneBudgetService
     public async Task<bool> CreatePubblicazioneAsync(char tipoCod, DateOnly dataRiferimento)
     {
         if (await _dbContext.Pubblicazioni
-            .AnyAsync(p => p.Tipo_Pubblicazione_Cod == tipoCod && p.Data_Riferimento == dataRiferimento))
+            .AnyAsync(p => p.Tipo_Pubblicazione_Cod == tipoCod &&
+                           p.Data_Riferimento == dataRiferimento))
         {
             return false;
         }
@@ -115,7 +158,7 @@ public class EFCoreAlimentazioneBudgetService : IAlimentazioneBudgetService
                 (tp, t) => new { tp, t }
             )
             .Where(x => x.tp.Tipo_Pubblicazione_Cod == tipoCod
-                     && x.t.Abilitato == true)
+                        && x.t.Abilitato == true)
             .GroupJoin(
                 _dbContext.DipendenzeTasks
                     .Join(
@@ -129,6 +172,7 @@ public class EFCoreAlimentazioneBudgetService : IAlimentazioneBudgetService
                 (x, dtGroup) => new
                 {
                     Id_Task = x.tp.Id_Task,
+                    Id_Database = x.t.Id_Database,
                     Flag_Esecuzione = !dtGroup.Any()
                 }
             )
@@ -136,11 +180,24 @@ public class EFCoreAlimentazioneBudgetService : IAlimentazioneBudgetService
 
         foreach (var task in tasksPubblicazione)
         {
+            int? idDatabaseAnno = null;
+
+            if (task.Id_Database.HasValue)
+            {
+                idDatabaseAnno = await _dbContext.DatabaseAnni
+                    .Where(d =>
+                        d.Id_Database == task.Id_Database.Value &&
+                        d.Anno == dataRiferimento.Year)
+                    .Select(d => (int?)d.Id_Database_Anno)
+                    .FirstOrDefaultAsync();
+            }
+
             var azione = new Azione
             {
                 Id_Pubblicazione = pubblicazione.Id_Pubblicazione,
                 Id_Task = task.Id_Task,
-                Flag_Esecuzione = task.Flag_Esecuzione
+                Flag_Esecuzione = task.Flag_Esecuzione,
+                Id_Database_Anno = idDatabaseAnno
             };
 
             _dbContext.Azioni.Add(azione);

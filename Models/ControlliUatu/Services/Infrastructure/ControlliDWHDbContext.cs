@@ -14,6 +14,7 @@ public class ControlliDWHDbContext : DbContext
     public virtual DbSet<Azione> Azioni { get; set; }
     public virtual DbSet<ColonnaEccezione> ColonneEccezioni  { get; set; }
     public virtual DbSet<LogMfs> LogMfs { get; set; }
+    public virtual DbSet<LogMfsJob> LogMfsJobs { get; set; }
     public virtual DbSet<PacchettoMfs> PacchettiMfs { get; set; }
     public virtual DbSet<FoglioPacchettoMfs> FogliPacchettiMfs { get; set; }
     public virtual DbSet<ColonnaPacchettoMfs> ColonnePacchettiMfs { get; set; }
@@ -47,6 +48,12 @@ public class ControlliDWHDbContext : DbContext
             entity.HasOne(e => e.Pacchetto)
                 .WithMany(p => p.LogMfs)
                 .HasForeignKey(e => e.IdPacchetto);
+        });
+
+        modelBuilder.Entity<LogMfsJob>(entity =>
+        {
+            entity.ToTable("Log_MFS_Job", schema: "Controlli");
+            entity.HasKey(e => e.IdLog);
         });
 
         modelBuilder.Entity<PacchettoMfs>(entity =>

@@ -7,6 +7,8 @@ public class LogMfsViewModel
     public int IdPacchetto { get; set; }
     public string Pacchetto { get; set; }
     public string Cartella { get; set; }
+    public string NomeSchedulazione { get; set; }
+    public DateTime? UltimaEsecuzione { get; set; }
     public string TipoFile { get; set; }
     public string NomeFile { get; set; }
     public DateTime? DataCreazione { get; set; }

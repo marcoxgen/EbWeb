@@ -26,24 +26,26 @@
     <table class="table table-hover table-sm align-middle">
         <colgroup>
             <col style="width:10px">
+            <col style="width:20px">
             <col style="width:40px">
-            <col style="width:100px">
-            <col style="width:240px">
-            <col style="width:180px">
-            <col>
+            <col style="width:80px">
+            <col style="width:80px">
             <col style="width:120px">
-            <col style="width:140px">
-            <col style="width:40px">
-            <col style="width:40px">
-            <col style="width:40px">
+            <col style="width:60px">
+            <col style="width:60px">
+            <col style="width:80px">
+            <col style="width:60px">
+            <col style="width:80px">
+            <col style="width:20px">
+            <col style="width:20px">
         </colgroup>
 
-        <thead class="table-light small">
+        <thead class="table-light small text-center">
             <tr>
-                <th class="text-center">
+                <th>
                     <input type="checkbox" id="chkAll" />
                 </th>
-                <th class="text-center">
+                <th>
                     <a asp-route-orderby="IdLog"
                        asp-route-ascending="@(Model.Input.OrderBy == "IdLog" ? !Model.Input.Ascending : true)"
                        asp-route-idPacchetto="@Model.Input.IdPacchetto"
@@ -57,7 +59,7 @@
                         }
                     </a>
                 </th>
-                <th class="text-center">
+                <th>
                     <a asp-route-orderby="DataLog"
                        asp-route-ascending="@(Model.Input.OrderBy == "DataLog" ? !Model.Input.Ascending : true)"
                        asp-route-idPacchetto="@Model.Input.IdPacchetto"
@@ -91,28 +93,34 @@
                 <th class="text-primary">
                     Nome File
                 </th>
-                <th class="text-center">
+                <th>
                     <a asp-route-orderby="DataCreazione"
                        asp-route-ascending="@(Model.Input.OrderBy == "DataCreazione" ? !Model.Input.Ascending : true)"
                        asp-route-idPacchetto="@Model.Input.IdPacchetto"
                        asp-route-cartella="@Model.Input.Cartella"
                        asp-route-nomeFile="@Model.Input.NomeFile"
                        asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
-                        Data Creazione
+                        Dt Creazione
                         @if (Model.Input.OrderBy == "DataCreazione")
                         {
                             <i class="fas fa-caret-@(Model.Input.Ascending ? "up" : "down")"></i>
                         }
                     </a>
                 </th>
-                <th class="text-center">
+                <th class="text-primary">
+                    Ult.Esecuzione
+                </th>
+                <th class="text-primary">
+                    Schedulazione
+                </th>
+                <th>
                     <a asp-route-orderby="DataLavorazione"
                        asp-route-ascending="@(Model.Input.OrderBy == "DataLavorazione" ? !Model.Input.Ascending : true)"
                        asp-route-idPacchetto="@Model.Input.IdPacchetto"
                        asp-route-cartella="@Model.Input.Cartella"
                        asp-route-nomeFile="@Model.Input.NomeFile"
                        asp-route-statoLavorazione="@Model.Input.StatoLavorazione">
-                        Data Lavorazione
+                        Dt Lavorazione
                         @if (Model.Input.OrderBy == "DataLavorazione")
                         {
                             <i class="fas fa-caret-@(Model.Input.Ascending ? "up" : "down")"></i>
@@ -146,6 +154,8 @@
                             placeholder="Nome File">
                 </th>
                 <th></th>
+                <th></th>
+                <th></th>
                 <th class="text-center">
                     <div class="btn-group btn-group-sm" role="group">
                         <input type="radio"
@@ -171,6 +181,7 @@
                                title="Lavorati">
                             <i class="fa-solid fa-circle-check"></i>
                         </label>
+
                         <input type="radio"
                                class="btn-check"
                                name="statoLavorazione"
@@ -187,8 +198,8 @@
                     </div>
                 </th>
                 <th></th>
-                <th></th>   
-                <th>
+                <th></th>
+                <th class="text-center">
                     <button type="submit"
                             class="btn btn-outline-primary btn-sm" title="Filtra">
                         <i class="fas fa-filter"></i>
@@ -201,7 +212,7 @@
             @if (!Model.LogMfs.Results.Any())
             {
                 <tr>
-                    <td colspan="11" class="text-center py-3">
+                    <td colspan="13" class="text-center py-3">
                         Nessun record trovato
                     </td>
                 </tr>
@@ -257,6 +268,16 @@
                             <span class="text-muted small">
                                 @item.DataCreazione?.ToString("HH:mm:ss")
                             </span>
+                        </td>
+
+                        <td class="text-center lh-1">
+                            @(item.UltimaEsecuzione is { } d
+                                ? Html.Raw($"{d:dd/MM/yyyy}<br /><span class=\"text-muted small\">{d:HH:mm:ss}</span>")
+                                : Html.Raw("<span class=\"text-muted\">-</span>"))
+                        </td>
+
+                        <td class="text-center">
+                            @(string.IsNullOrWhiteSpace(item.NomeSchedulazione) ? "Non schedulato" : item.NomeSchedulazione)
                         </td>
 
                         <td class="text-center">
@@ -556,9 +577,7 @@
             const btn = e.target.closest('.js-set-lavorato');
             if (!btn) return;
 
-            $.post('@Url.Action("SetLavorato")', {
-                idLog: btn.dataset.idLog
-            })
+            $.post('@Url.Action("SetLavorato")', { idLog: btn.dataset.idLog })
                 .done(() => btn.closest('tr').remove())
                 .fail(() => toastr.error('Errore durante l\'aggiornamento.'));
         });
@@ -582,12 +601,10 @@
                 return;
             }
 
-                if (!confirm(`Confermi la cancellazione di ${idLog.length} record?`))
-                    return;
+            if (!confirm(`Confermi la cancellazione di ${idLog.length} record?`))
+                return;
 
-            $.post('@Url.Action("DeleteLogMassivo")', {
-                idLog: idLog
-            })
+            $.post('@Url.Action("DeleteLogMassivo")', { idLog: idLog })
                 .done(() => location.reload())
                 .fail(() => toastr.error('Errore durante la cancellazione.'));
         });
@@ -598,7 +615,7 @@
                 const messaggio = button.getAttribute('data-messaggio');
 
             document.getElementById('messaggioErroreModal').textContent =
-            messaggio || 'Nessun dettaglio disponibile';
+                messaggio || 'Nessun dettaglio disponibile';
             });
 
         $(document).on('click', '.js-confronta-tracciati', function() {

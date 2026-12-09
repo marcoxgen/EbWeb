@@ -23,4 +23,5 @@ public class AzionePubblicazione
     public string? Messaggio { get; set; }
     public string? Note { get; set; }
     public bool Flag_Esecuzione { get; set; }
+    public int? Id_Database_Anno { get; set; }
 }

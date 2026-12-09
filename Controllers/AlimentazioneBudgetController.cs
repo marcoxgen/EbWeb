@@ -2,7 +2,6 @@ using EbWeb.Models.AlimentazioneBudget.InputModels;
 using EbWeb.Models.AlimentazioneBudget.Services.Application;
 using EbWeb.Models.AlimentazioneBudget.ViewModels;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace EbWeb.Controllers;
 
@@ -19,11 +18,16 @@ public class AlimentazioneBudgetController : Controller
         ViewData["Title"] = "Pubblicazioni Budget";
 
         var pubblicazioniBudget = await _alimentazioneBudgetService.GetPubblicazioniBudgetAsync(input);
-        
-        var viewModel = new PubblicazioneBudgetListViewModel {
+
+        var anniDisponibili = await _alimentazioneBudgetService.GetAnniPubblicazioniAsync();
+
+        var viewModel = new PubblicazioneBudgetListViewModel
+        {
             PubblicazioniBudget = pubblicazioniBudget,
-            Input = input
+            Input = input,
+            AnniDisponibili = anniDisponibili
         };
+
         return View(viewModel);
     }
 

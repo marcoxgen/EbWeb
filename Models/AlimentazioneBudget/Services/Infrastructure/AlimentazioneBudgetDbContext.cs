@@ -18,6 +18,7 @@ public class AlimentazioneBudgetDbContext : DbContext
     public virtual DbSet<TaskPubblicazione> TasksPubblicazione { get; set; }
     public virtual DbSet<TemplateTask> TemplateTasks { get; set; }
     public virtual DbSet<DipendenzeTask> DipendenzeTasks { get; set; }
+    public virtual DbSet<DatabaseAnno> DatabaseAnni { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -70,6 +71,12 @@ public class AlimentazioneBudgetDbContext : DbContext
         {
             entity.ToTable("Dipendenze_Task", schema: "dbo");
             entity.HasNoKey();
+        });
+
+        modelBuilder.Entity<DatabaseAnno>(entity =>
+        {
+            entity.ToTable("Database_Anno", schema: "dbo");
+            entity.HasKey(e => e.Id_Database_Anno);
         });
     }
 }

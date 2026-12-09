@@ -7,6 +7,7 @@ namespace EbWeb.Models.AlimentazioneBudget.Services.Application;
 public interface IAlimentazioneBudgetService
 {
     Task<ListViewModel<PubblicazioneBudgetViewModel>> GetPubblicazioniBudgetAsync(PubblicazioneBudgetListInputModel model);
+    Task<List<int>> GetAnniPubblicazioniAsync();
     Task<AzionePubblicazioneListViewModel> GetAzioniPubblicazioneIdAsync(int idPubblicazione);
     Task<AzionePubblicazioneViewModel> GetAzionePubblicazioneAsync(int idAzione);
     Task<bool> CreatePubblicazioneAsync(char tipoCod, DateOnly dataRiferimento);

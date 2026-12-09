@@ -571,8 +571,7 @@ public class EFCoreControlloUatuService : IControlloUatuService
 
     public async Task<ListViewModel<LogMfsViewModel>> GetLogMfsAsync(LogMfsListInputModel model)
     {
-        IQueryable<LogMfs> baseQuery = _dbContext.LogMfs
-            .Include(x => x.Pacchetto);
+        IQueryable<LogMfsJob> baseQuery = _dbContext.LogMfsJobs;
 
         if (model.IdPacchetto.HasValue)
         {
@@ -617,8 +616,8 @@ public class EFCoreControlloUatuService : IControlloUatuService
 
             case "Pacchetto":
                 baseQuery = model.Ascending
-                    ? baseQuery.OrderBy(x => x.Pacchetto.Pacchetto)
-                    : baseQuery.OrderByDescending(x => x.Pacchetto.Pacchetto);
+                    ? baseQuery.OrderBy(x => x.Pacchetto)
+                    : baseQuery.OrderByDescending(x => x.Pacchetto);
                 break;
 
             case "NomeFile":
@@ -655,12 +654,14 @@ public class EFCoreControlloUatuService : IControlloUatuService
                 IdLog = x.IdLog,
                 DataLog = x.DataLog,
                 IdPacchetto = x.IdPacchetto,
-                Pacchetto = x.Pacchetto.Pacchetto,
-                Cartella = x.Pacchetto.Cartella.Trim(),
-                TipoFile = x.Pacchetto.TipoFile,
+                Pacchetto = x.Pacchetto,
+                Cartella = x.Cartella.Trim(),
+                TipoFile = x.TipoFile,
                 NomeFile = x.NomeFile,
                 DataCreazione = x.DataCreazione,
                 DataLavorazione = x.DataLavorazione,
+                NomeSchedulazione = x.NomeSchedulazione,
+                UltimaEsecuzione = x.UltimaEsecuzione,
                 TipoFileValido = x.TipoFileValido,
                 TracciatoValido = x.TracciatoValido,
                 MessaggioErrore = x.MessaggioErrore

@@ -6,9 +6,9 @@ using EbWeb.Models.Options;
 using EbWeb.Models.Revisioni.Options;
 using EbWeb.Models.Services.Application;
 using EbWeb.Models.Services.Infrastructure;
-using Hangfire;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.EntityFrameworkCore;
+using Hangfire;
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;

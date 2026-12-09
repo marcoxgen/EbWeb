@@ -5,9 +5,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <PublishIISAssets>true</PublishIISAssets>
+	<SatelliteResourceLanguages>it</SatelliteResourceLanguages>
   </PropertyGroup>
   
   <ItemGroup>
+    <Compile Remove="Models\AlimentazioneBudget\Entities\DatabaseLogico.cs" />
     <Compile Remove="Models\IndirizzarioNeb\Entities\SocioCollegato.cs" />
     <Compile Remove="Models\IndirizzarioNeb\ViewModels\SocioSearchDto.cs" />
   </ItemGroup>
@@ -22,7 +24,7 @@
     <PackageReference Include="FuzzySharp" Version="2.0.2" />
     <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
     <PackageReference Include="Hangfire.SqlServer" Version="1.8.25" />
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.Negotiate" Version="10.0.12" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.Negotiate" Version="10.0.15" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.3" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -37,6 +39,7 @@
     <PackageReference Include="QuestPDF" Version="2026.8.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.152.0" />
     <PackageReference Include="System.DirectoryServices.AccountManagement" Version="10.0.12" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
   </ItemGroup>
   
   <Target Name="ZipAndMovePublish" AfterTargets="AfterPublish">
@@ -55,8 +58,7 @@
       <_PubFiles Include="$(PublishDir)**\*" />
     </ItemGroup>
 
-    <Copy SourceFiles="@(_PubFiles)"
-          DestinationFiles="@(_PubFiles->'$(StageDir)\publish\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(_PubFiles)" DestinationFiles="@(_PubFiles->'$(StageDir)\publish\%(RecursiveDir)%(Filename)%(Extension)')" />
 
     <ZipDirectory SourceDirectory="$(StageDir)" DestinationFile="$(ZipLocale)" Overwrite="true" />
     <Copy SourceFiles="$(ZipLocale)" DestinationFolder="$(DestDir)" OverwriteReadOnlyFiles="true" />

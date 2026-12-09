@@ -23,6 +23,8 @@ public class AzionePubblicazioneViewModel
     public string? Messaggio { get; set; }
     public string? Note { get; set; }
     public bool FlagEsecuzione { get; set; }
+    public int? IdDatabaseAnno { get; set; }
+    public DatabaseAnno? DatabaseAnno { get; set; }
     public string? Risultati { get; set; }
     public List<int> IdAzioniSuccessori { get; set; } = new();
     public JsonTabellaResult? TabellaRisultati { get; set; }
@@ -79,7 +81,8 @@ public class AzionePubblicazioneViewModel
             Messaggio = azione.Messaggio,
             Note = azione.Note,
             Risultati = azione.Risultati,
-            FlagEsecuzione = azione.Flag_Esecuzione
+            FlagEsecuzione = azione.Flag_Esecuzione,
+            IdDatabaseAnno = azione.Id_Database_Anno
         };
 
         if (!string.IsNullOrWhiteSpace(azionePubblicazione.Risultati))
